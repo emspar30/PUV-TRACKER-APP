@@ -577,7 +577,7 @@ export default function MyRidesScreen() {
                           <Text style={typography.headlineSm}>{strings.ride.suggested}</Text>
                           <SuggestedRouteCard
                             best={chosen === ranked[0]}
-                            supply={supply.vehicles.length > 0 && chosen ? { approaching: chosen.approaching, freeSeats: chosen.freeSeats } : null}
+                            supply={supply.vehicles.length > 0 && chosen ? { approaching: chosen.approaching } : null}
                             itinerary={itinerary}
                             routeName={cards.find((card) => card.code === ride.routeCode)?.name ?? ride.routeCode}
                             color={colorOf(ride.routeCode)}

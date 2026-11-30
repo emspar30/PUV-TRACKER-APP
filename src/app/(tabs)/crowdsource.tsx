@@ -229,7 +229,7 @@ function PostCard({ post, nowMs, color, stopName, mine, flagged }: { post: FeedP
   const { colors, typography, mapPaint } = useTheme();
   const ago = strings.crowdsource.ago(Math.floor((nowMs - post.postedMs) / MS_PER_MIN));
   const tierColor = post.seatTier
-    ? { green: mapPaint.occupancyGreen, amber: mapPaint.occupancyAmber, red: mapPaint.occupancyRed }[post.seatTier]
+    ? { green: mapPaint.occupancyGreen, yellow: mapPaint.occupancyYellow, amber: mapPaint.occupancyAmber, red: mapPaint.occupancyRed }[post.seatTier]
     : null;
   const status = [post.seatTier ? strings.crowdsource.seats[post.seatTier] : null, post.phrase ? strings.crowdsource.phrases[post.phrase] : null]
     // "Full" as both the seats and the phrase is said once

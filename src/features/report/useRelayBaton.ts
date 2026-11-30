@@ -7,6 +7,7 @@ import type { LineCoordinates } from '@/shared/geo/line';
 import { batonEligible } from '@/shared/relay/baton';
 import { relayProgress } from '@/shared/relay/progress';
 import { relayHeartbeat, relayLeave } from '@/services/baton';
+import { relaySeatLevel } from '@/services/seatStatus';
 import { useRelayStore } from '@/state/relayStore';
 import { fieldLog } from '@/state/fieldLogStore';
 
@@ -26,6 +27,7 @@ async function batteryState(): Promise<{ pct: number | null; lowPower: boolean }
 // BATON_HEARTBEAT_S tells the server how far they still ride and whether they may lead (battery,
 // battery saver, location); the answer is their role. A Secondary sends no positions
 // (useGpsBroadcast); the relay bar says who is sharing. The rider leaves when the relay ends.
+// Owner, 2026-11-26: each heartbeat also takes up a newer seat status from a rider who got off.
 export function useRelayBaton(position: LatLon | null, lines: readonly LineCoordinates[], teamLive: boolean): void {
   const session = useRelayStore((store) => store.session);
   const positionRef = useRef(position);
@@ -53,6 +55,10 @@ export function useRelayBaton(position: LatLon | null, lines: readonly LineCoord
         if (useRelayStore.getState().baton !== role) fieldLog(role);
         useRelayStore.getState().setBaton(role);
       }
+      // Owner, 2026-11-26: a rider who got off gave a newer seat status; this phone sends it from now on
+      const seat = await relaySeatLevel(vehicleId);
+      const store = useRelayStore.getState();
+      if (!cancelled && seat && store.session === session && store.sharedSeat !== seat) store.setSharedSeat(seat);
     };
     void beat();
     const timer = setInterval(() => void beat(), BATON_HEARTBEAT_S * MS_PER_S);

@@ -43,6 +43,10 @@ export const radii = {
 
 // PRD 13 and docs/DESIGN.md: every touch target is at least 48 x 48 dp
 export const MIN_TOUCH_TARGET = 48;
+// Owner, 2026-11-26: the round map buttons are drawn a little smaller so the column does not look
+// crowded; MAP_BUTTON_SLOP around each keeps the touch area at MIN_TOUCH_TARGET
+export const MAP_BUTTON_SIZE = 42;
+export const MAP_BUTTON_SLOP = (MIN_TOUCH_TARGET - MAP_BUTTON_SIZE) / 2;
 
 // Motion. The sheet settles with a spring, so a flick feels physical.
 export const motion = {
@@ -167,6 +171,10 @@ export const MAP_GEOMETRY = {
     selectedHaloRadius: 16,
     selectedHaloOpacity: 0.25,
     badgeHalo: 1.5,
+    // Owner, 2026-11-30: the traffic mark (assets/map/status-traffic.png, 16 dp) at the tracked
+    // marker's top right
+    trafficIconSize: 1,
+    trafficOffsetPx: [11, -11],
   },
 } as const;
 

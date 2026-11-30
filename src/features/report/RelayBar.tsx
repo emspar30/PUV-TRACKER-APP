@@ -73,6 +73,7 @@ export function RelayBar({ session, position, speedKmh, lines, uplink, onStop }:
   const verification = useRelayStore((store) => store.verification);
   // BT1: leading the multicab's marker, or backup
   const baton = useRelayStore((store) => store.baton);
+  const sharedSeat = useRelayStore((store) => store.sharedSeat);
   const arriving = watch.arrivingSinceMs !== null;
 
   // "sent 10 s ago" counts up while the marker is live; the details keep their times current
@@ -149,7 +150,7 @@ export function RelayBar({ session, position, speedKmh, lines, uplink, onStop }:
           </Text>
           <Text style={typography.bodySm}>{t.info.route(session.routeCode, session.destination.name)}</Text>
           <Text style={typography.bodySm}>
-            {t.info.multicab(session.vehicleId && vehicleLabelOf(session.vehicleId), strings.crowdsource.seats[session.seatTier])}
+            {t.info.multicab(session.vehicleId && vehicleLabelOf(session.vehicleId), strings.live.vehicle.seatLevel[sharedSeat ?? session.seatTier])}
           </Text>
           <Text style={typography.bodySm}>{t.info.shared(progress.sharedMin, progress.askInMin)}</Text>
         </Animated.View>

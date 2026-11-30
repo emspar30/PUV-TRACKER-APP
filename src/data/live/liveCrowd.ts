@@ -5,7 +5,7 @@
 import type { FlagTag } from '@/shared/config';
 import { isFeedPhrase, type FeedPhrase } from '../../shared/backend/rules';
 import type { FeedPost } from '../../shared/demo/feed';
-import type { SeatTier } from '../../shared/telemetry/occupancy';
+import { isSeatTier } from '../../shared/telemetry/occupancy';
 import type { CrowdRepositories } from '../repositories/select';
 import type { CloudFailure, ReportInput } from '../repositories/types';
 import type { PortFailure } from './liveEnergy';
@@ -68,15 +68,13 @@ const failure = (result: PortFailure): CloudFailure =>
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const SEAT_TIERS: readonly string[] = ['green', 'amber', 'red'];
-
 export function feedPostOf(row: FeedRow): FeedPost | null {
   if (row.phrase !== null && !isFeedPhrase(row.phrase)) return null;
   return {
     id: String(row.id),
     routeCode: row.route_id,
     phrase: row.phrase as FeedPhrase | null,
-    seatTier: row.seat_tier !== null && SEAT_TIERS.includes(row.seat_tier) ? (row.seat_tier as SeatTier) : null,
+    seatTier: isSeatTier(row.seat_tier) ? row.seat_tier : null,
     vehicleId: row.vehicle_id,
     stopCode: row.stop_code,
     trusted: row.author_trusted,

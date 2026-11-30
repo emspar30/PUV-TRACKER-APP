@@ -1,8 +1,9 @@
-import { BellRing, CircleCheck, Clock, RadioTower } from 'lucide-react-native';
+import { Armchair, BellRing, CircleCheck, Clock, RadioTower } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { buzzOnce, buzzUntilStopped, notifyRide, stopBuzz } from '@/features/alerts/rideAlerts';
 import {
+  ENERGY_SEAT_STATUS,
   RELAY_CAP_ANSWER_MIN,
   RELAY_CHECK_S,
   RELAY_GET_OFF_WARN_M,
@@ -14,6 +15,9 @@ import {
 import type { LatLon } from '@/shared/geo/haversine';
 import type { RelayBroadcast, RelayPost } from '@/shared/relay/broadcast';
 import { askedWatch, capDue, idleLimitMin, relayEnd, watchRelay, type RelayEnd } from '@/shared/relay/limits';
+import { SEAT_TIERS, type SeatTier } from '@/shared/telemetry/occupancy';
+import { sendSeatStatus } from '@/services/seatStatus';
+import { refreshEnergy } from '@/state/energyStore';
 import { endRelayPost, keepRelayPost } from '@/state/crowdStore';
 import { showDialog } from '@/state/dialogStore';
 import { useRelayStore } from '@/state/relayStore';
@@ -24,6 +28,32 @@ const MS_PER_S = 1000;
 const MS_PER_MIN = 60_000;
 // While the arrival countdown runs, the clock is looked at every second so it ends on time
 const COUNTDOWN_TICK_S = 1;
+
+// Owner, 2026-11-26: as the rider gets off, the multicab's seat status now (riders may have boarded
+// since it was picked). Only for a relay with a server post on a multicab; the answer earns
+// ENERGY_SEAT_STATUS once per relay and updates the map and the riders still relaying it.
+function askSeatStatus(postId: string) {
+  const t = strings.report;
+  const send = (tier: SeatTier) =>
+    void sendSeatStatus(postId, tier).then((booked) => {
+      if (booked === null) {
+        showToast({ icon: Armchair, title: t.seatStatusFailed });
+        return;
+      }
+      void refreshEnergy();
+      showToast({ icon: Armchair, title: t.seatStatusThanks, body: booked > 0 ? t.seatStatusEarned(booked) : t.seatStatusNoEnergy });
+    });
+  showDialog({
+    tone: 'primary',
+    icon: Armchair,
+    title: t.seatStatusTitle,
+    body: t.seatStatusBody(ENERGY_SEAT_STATUS),
+    actions: [
+      ...SEAT_TIERS.map((tier) => ({ label: strings.live.vehicle.seatLevel[tier], variant: 'secondary' as const, onPress: () => send(tier) })),
+      { label: t.seatStatusSkip, variant: 'secondary' as const },
+    ],
+  });
+}
 
 function endToast(end: RelayEnd, session: RelayBroadcast) {
   const t = strings.report;
@@ -42,7 +72,7 @@ function endToast(end: RelayEnd, session: RelayBroadcast) {
 }
 
 // B4, RL1: keeps the relay's GPS sharing going until it ends by itself (shared/relay/limits): at the
-// destination after the arrival countdown, after standing still (held in high-traffic zones), when
+// destination (reached, passed, or the short countdown), after standing still (held in high-traffic zones), when
 // "Still riding?" gets no answer after the 3-hour cap, or (Phase 2) after a detour off the route
 // that went too far or lasted too long. The watch is brought up to date with each
 // position and every RELAY_CHECK_S (every second during the arrival countdown); the end comes with a
@@ -135,6 +165,9 @@ export function useRelayBroadcast(position: LatLon | null): RelayBroadcast | nul
     stopBuzz();
     buzzOnce();
     showToast({ ...toast, inbox: true });
+    // Owner, 2026-11-25: arriving also shows on the lock screen, like the get-off warning
+    if (end === 'arrived') void notifyRide(toast.title, toast.body);
+    if (end === 'arrived' && session.post && !session.post.demo && session.vehicleId) askSeatStatus(session.post.id);
   }, [session, end, stop]);
 
   return session;

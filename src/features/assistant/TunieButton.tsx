@@ -3,12 +3,13 @@ import { Image, Pressable, Text } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { strings } from '@/strings';
-import { MIN_TOUCH_TARGET, makeStyles, motion, radii, spacing, useTheme } from '@/theme';
+import { MAP_BUTTON_SIZE, makeStyles, motion, radii, spacing, useTheme } from '@/theme';
 
 const TUNIE = require('../../../assets/assistant/tunie-closeup.png');
 
-// Larger than the other map buttons (48 dp), so Tunie stands out
-const ROUND_SIZE = MIN_TOUCH_TARGET + spacing.sm + spacing.xs;
+// Larger than the other map buttons (MAP_BUTTON_SIZE), so Tunie stands out; a touch target of at
+// least 48 dp. Owner, 2026-11-26: a little smaller than before, so the column is less crowded
+const ROUND_SIZE = MAP_BUTTON_SIZE + spacing.sm;
 const RING = 2;
 // The avatar's ring is white in both themes, as in Emjay's mock-ups (it frames the black close-up)
 const RING_COLOR = '#ffffff';

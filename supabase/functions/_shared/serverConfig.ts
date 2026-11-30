@@ -17,8 +17,9 @@ export const VEHICLE_GONE_S = 600;
 export const PACKET_MAX_AGE_S = 120;
 export const PACKET_MAX_FUTURE_S = 30;
 
-// Seats taken may not exceed the vehicle capacity (PRD 7.3)
-export const VEHICLE_CAPACITY_SEATS = 16;
+// Seats taken may not exceed the vehicle capacity (PRD 7.3). Owner, 2026-11-26: 17, the front seat
+// beside the driver counted
+export const VEHICLE_CAPACITY_SEATS = 17;
 
 // No multicab travels faster than this; a larger speed is a broken or forged packet
 export const PACKET_MAX_SPEED_KMH = 200;

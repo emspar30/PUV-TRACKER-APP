@@ -99,7 +99,7 @@ export function SuggestedRouteCard({
   // True for the top-ranked route
   best: boolean;
   // Multicabs still coming to the boarding point and their free seats; null without live data
-  supply: { approaching: number; freeSeats: number } | null;
+  supply: { approaching: number } | null;
   onViewOnMap: () => void;
   onCheckin: () => void;
 }) {
@@ -151,7 +151,7 @@ export function SuggestedRouteCard({
         <View style={styles.step}>
           <Bus color={supply && supply.approaching > 0 ? colors.success : colors.textSecondary} size={SMALL_ICON} />
           <Text style={[typography.bodySm, styles.grow, supply && supply.approaching > 0 ? styles.bestText : null]}>
-            {supply && supply.approaching > 0 ? strings.ride.coming(supply.approaching, supply.freeSeats) : strings.ride.noneComing}
+            {supply && supply.approaching > 0 ? strings.ride.coming(supply.approaching) : strings.ride.noneComing}
           </Text>
         </View>
       </View>

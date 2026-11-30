@@ -10,8 +10,11 @@ export type RouteOption = {
   code: string;
   name: string;
   color: string;
-  // First, middle and last stop codes along the outbound line
+  // First, middle and last stop names along the outbound line
   stops: string[];
+  // Owner, 2026-11-26: multicabs broadcasting now, and how many are still coming to the commuter
+  // (null off the route); null before the counts are read
+  counts: { broadcasting: number; coming: number | null } | null;
 };
 
 export type VehicleFilter = 'all' | 'seats';
@@ -85,7 +88,14 @@ export function RouteSelector({ routes, selectedCode, filter: initialFilter, onS
                   <View style={[styles.badge, { backgroundColor: route.color }]}>
                     <Text style={[typography.labelLg, { color: routeBadgeText }]}>{route.code}</Text>
                   </View>
-                  <Text style={[typography.labelLg, styles.grow]}>{route.name}</Text>
+                  <View style={styles.grow}>
+                    <Text style={typography.labelLg}>{route.name}</Text>
+                    {route.counts ? (
+                      <Text style={typography.bodySm} numberOfLines={1}>
+                        {strings.live.selector.counts(route.counts.broadcasting, route.counts.coming)}
+                      </Text>
+                    ) : null}
+                  </View>
                   {route.code === selectedCode ? <Check color={colors.primary} size={ICON_SIZE} /> : null}
                   {!expanded ? <ChevronRight color={colors.textSecondary} size={ICON_SIZE} /> : null}
                 </Pressable>

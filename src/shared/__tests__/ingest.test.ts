@@ -186,7 +186,7 @@ describe('ingest rejects malformed packets', () => {
     ['a missing field', JSON.stringify({ ...PACKET, seats: undefined }), 400, 'missing_field'],
     ['text where a number is expected', JSON.stringify({ ...PACKET, lat: 'x' }), 400, 'bad_lat'],
     ['a latitude out of range', JSON.stringify({ ...PACKET, lat: 95 }), 400, 'bad_lat'],
-    ['seats above capacity', JSON.stringify({ ...PACKET, seats: 17 }), 400, 'bad_seats'],
+    ['seats above capacity', JSON.stringify({ ...PACKET, seats: 18 }), 400, 'bad_seats'],
     ['an unknown extra field', JSON.stringify({ ...PACKET, x: 1 }), 400, 'unknown_field'],
     ['a timestamp older than 120 s', JSON.stringify({ ...PACKET, ts: NOW_S - 121 }), 400, 'too_old'],
     ['a timestamp more than 30 s ahead', JSON.stringify({ ...PACKET, ts: NOW_S + 31 }), 400, 'in_future'],

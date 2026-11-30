@@ -22,7 +22,7 @@ import { startQueue } from '@/shared/relay/queue';
 import { demoBeacon, relayGate, type DemoMulticab, type RelayBeacon, type RelayGate, type RelayVehicle } from '@/shared/relay/gate';
 import type { SearchablePlace } from '@/shared/routing/placeSearch';
 import type { RouteStop } from '@/shared/routing/types';
-import type { SeatTier } from '@/shared/telemetry/occupancy';
+import { SEAT_TIERS, type SeatTier } from '@/shared/telemetry/occupancy';
 import { reportMockLocation } from '@/services/risk';
 import { useConnectionStore } from '@/state/connectionStore';
 import { useLocationStore } from '@/state/locationStore';
@@ -45,7 +45,6 @@ const ICON_SIZE = spacing.md + spacing.xs;
 // The panel's tallest, as a share of the screen
 const PANEL_MAX_SHARE = 0.8;
 const SEARCH_ICON = spacing.md + spacing.xs;
-const SEAT_TIERS: readonly SeatTier[] = ['green', 'amber', 'red'];
 const MS_PER_S = 1000;
 // The form's clock, while it waits RELAY_BEACON_WAIT_S for a beacon
 const WAIT_TICK_S = 1;
@@ -375,7 +374,7 @@ export function ReportSheet({ routes, vehicles, stopsOf, linesOf, position, chec
             <Text style={typography.labelLg}>{strings.report.seats}</Text>
             <View style={styles.chips}>
               {SEAT_TIERS.map((tier) => (
-                <Chip key={tier} label={strings.crowdsource.seats[tier]} selected={tier === seatTier} onPress={() => setSeatTier(tier)} />
+                <Chip key={tier} label={strings.live.vehicle.seatLevel[tier]} selected={tier === seatTier} onPress={() => setSeatTier(tier)} />
               ))}
             </View>
 

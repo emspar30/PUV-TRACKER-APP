@@ -147,7 +147,8 @@ export const en = {
       heavy_traffic: 'Heavy traffic',
       loading: 'Loading passengers',
     },
-    seats: { green: 'Seats available', amber: 'Filling up', red: 'Full' },
+    // Owner, 2026-11-26: four levels; short here, with their seat ranges on the Relay form and cards
+    seats: { green: 'Many seats', yellow: 'Some seats', amber: 'Few seats', red: 'Full' },
     ago: (minutes: number) => (minutes < 1 ? 'Just now' : `${minutes} min ago`),
   },
 
@@ -207,7 +208,7 @@ export const en = {
       no_permission: 'Nearby devices is off for Tunton.',
       not_supported: 'This phone cannot look for multicabs, so it cannot relay.',
       // Tester note (2026-11-13): the scan stops after RELAY_PANEL_SEARCH_S with nothing heard, to save battery
-      stopped: 'Tunton stopped looking, to save battery. Sit inside the multicab, then try again.',
+      stopped: 'No multicab found. Sit inside the multicab, then try again.',
       tryAgain: 'Try again',
       beacon_invalid: "This multicab's signal did not check out.",
       beacon_expired: "This multicab's signal is out of date.",
@@ -254,6 +255,14 @@ export const en = {
     getOffSoonBody: (stop: string, metres: number) => `${stop} is about ${metres} m ahead.`,
     arrivedTitle: (stop: string) => `You reached ${stop}`,
     arrivedBody: 'Location sharing stopped. Thanks for the relay!',
+    // Owner, 2026-11-26: the seat status as the rider gets off
+    seatStatusTitle: 'Seat status now?',
+    seatStatusBody: (energy: number) => `Riders may have boarded since you picked it. Pick the seats now to help those waiting (+${energy} Energy).`,
+    seatStatusSkip: 'Skip',
+    seatStatusThanks: 'Seat status updated',
+    seatStatusEarned: (energy: number) => `Thanks! +${energy} Energy`,
+    seatStatusNoEnergy: 'Thanks! Your Energy is already full.',
+    seatStatusFailed: 'Could not send the seat status',
     // RL1: the arrival countdown in the relay bar, and the other ways sharing ends by itself
     arriving: (stop: string, seconds: number) => `At ${stop} · sharing stops in ${seconds} s`,
     idleTitle: 'Location sharing stopped',
@@ -348,7 +357,7 @@ export const en = {
     sentBodyFeed: (stop: string) => `It shows in Crowdsource until you reach ${stop}.`,
     sentBodyGps: (stop: string) => `Your location shows on the live map until you reach ${stop}.`,
     // PRD 14: shown at the top of the Relay panel while the server cannot be reached
-    offline: 'You are offline. A relay is sent over the internet, so it cannot be sent until you are back online.',
+    offline: 'You are offline. Connect to Wi-Fi or mobile data, then try again.',
     failedTitle: 'Update not sent',
     failedBody: 'Try again in a moment.',
     noUsername: 'Pick a username in Profile first.',
@@ -439,6 +448,8 @@ export const en = {
       nightNoteAction: 'See Crowdsource',
       // Beside No data for a signed-in account not on the team list (live vehicles are team-only in v0)
       teamOnly: 'Team accounts only for now',
+      // Owner, 2026-11-26: the commuter is farther than ON_ROUTE_ROAD_M from the picked route's road
+      notYourSpot: "Doesn't pass your spot",
     },
     noData: 'No data from commuters right now',
     // CA1.1: the Map's zoom buttons
@@ -488,6 +499,9 @@ export const en = {
       // CA1.1: the first choice, the default
       allRoutes: 'All routes',
       allRoutesBody: 'Every running multicab on the map',
+      // Owner, 2026-11-26: "3 broadcasting · 2 coming to you"; the second part only on the commuter's route
+      counts: (broadcasting: number, coming: number | null) =>
+        broadcasting === 0 ? 'None broadcasting now' : `${broadcasting} broadcasting${coming === null ? '' : ` · ${coming} coming to you`}`,
     },
     active: {
       count: (count: number) => `${count} active`,
@@ -497,11 +511,20 @@ export const en = {
     vehicle: {
       route: (code: string) => `Route ${code}`,
       next: (stop: string) => `Next: ${stop}`,
-      seats: (free: number, taken: number, capacity: number) => `${free} seats available (${taken}/${capacity})`,
+      // Owner, 2026-11-26: only the level riders report, no seat count (a count would be made up)
+      seatLevel: { green: 'Many seats (0 to 4)', yellow: 'Some seats (5 to 8)', amber: 'Few seats (9 to 12)', red: 'Full (13 to 17)' },
       ageSeconds: (seconds: number) => (seconds < SECONDS_PER_MINUTE ? `${Math.max(0, Math.round(seconds))} s ago` : `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ago`),
       liveGps: (age: string) => `Live GPS · ${age}`,
       // PRD 7.4: along the route when the line reaches the commuter, else in a straight line
-      fromYou: (distanceKm: number) => `${km(distanceKm)} from you`,
+      // Owner, 2026-11-26: the last stop of the leg it drives now, and (option c) whether its sharing
+      // reaches the commuter's spot; no rider's drop-off is shown
+      boundFor: (stop: string) => `Bound for ${stop}`,
+      reachPasses: 'Broadcast passes your spot',
+      reachEndsBefore: 'Broadcast ends before your spot',
+      reachTrackTitle: 'Broadcast ends before your spot',
+      reachTrackBody: (cost: number) =>
+        `The riders broadcasting this multicab get off before it reaches you, so it will likely vanish from the map first. Track anyway for ${cost} Energy?`,
+      reachTrackAnyway: 'Track anyway',
       // PRD 0.7 plug-in point 4: live reports while verification is off
       unverified: 'Prototype data, unverified',
       // CF1: a vehicle silent 90 s to 5 minutes, drawn where it probably is (no ETA)
@@ -520,11 +543,11 @@ export const en = {
       minutes: (seconds: number) => (seconds < SECONDS_PER_MINUTE ? '<1 min' : `${Math.round(seconds / SECONDS_PER_MINUTE)} min`),
       // B2: measured along the route, so it can fall while the multicab drives a loop that brings it back
       away: (distanceKm: number) => `${km(distanceKm)} by road`,
-      awayTo: (distanceKm: number, stop: string) => `${km(distanceKm)} by road to ${stop}`,
+      awayTo: (distanceKm: number) => `${km(distanceKm)} by road to your stop`,
       // CF1: the tracked multicab has sent nothing for a while; its marker is Estimated
       signalLost: 'Signal lost · position estimated',
       // No boarding point known: the time shown is to the vehicle's next stop
-      toNextStop: (stop: string) => `To next stop ${stop}`,
+      toNextStop: 'To next stop',
       // B2: the bar shown on another route, the button that goes back, and the distance alerts
       barTitle: (label: string | null) => (label ? `Tracking ${label}` : 'Tracking a multicab'),
       barDetail: (route: string, eta: string | null) => (eta ? `Route ${route} · ~${eta} · Tap to show` : `Route ${route} · Tap to show`),
@@ -548,8 +571,7 @@ export const en = {
       departed: 'Departed',
       next: 'Next',
       yourStop: 'Your stop',
-      seatsOpen: (free: number) => `${free} seats open`,
-      onboard: (taken: number, capacity: number) => `${taken}/${capacity} onboard`,
+      seatsReported: 'Seats as riders report',
       alert: 'Alert near arrival',
       alertOn: 'Alert on',
       alertNow: (minutes: string) => `Your multicab is about ${minutes} away`,
@@ -562,6 +584,8 @@ export const en = {
       status: {
         moving: 'Moving',
         stopped: (minutes: number) => (minutes < 1 ? 'Stopped' : `Stopped · ${minutes} min`),
+        // Stopped inside a high-traffic zone during traffic hours
+        traffic: (minutes: number) => (minutes < 1 ? 'In traffic' : `In traffic · ${minutes} min`),
         offRouteTemporary: 'Off route · temporary',
         offRoute: 'Off route',
       },
@@ -582,7 +606,7 @@ export const en = {
     locateMe: 'Locate me',
     // CA1.1: Locate with a GPS position outside the offline map of Butuan
     outsideMapTitle: 'You are outside the Butuan map',
-    outsideMapBody: 'Your location is not on the map, so the whole map is shown. In Demo & simulation, a simulated stop works anywhere.',
+    outsideMapBody: 'Your location is not on the map, so the whole map is shown.',
     following: 'Following your location',
     // AF1: at most 12 words in the explainer, at most 8 words in any notice
     explainerTitle: 'Show your location?',
@@ -616,6 +640,11 @@ export const en = {
       {
         heading: 'Your choice',
         body: 'Without it the app still works: long-press the map to set where you start. Withdraw any time in Settings, Privacy.',
+      },
+      // 2026-11-22 (PRD 10.3, 15.1): the device ban. Owner, 2026-11-30: moved here from the sign-in screen
+      {
+        heading: 'Your phone',
+        body: 'Your account is linked to a scrambled code made from this phone, so a suspended account cannot come back. The phone’s own ID is not stored.',
       },
     ],
     draft: 'Draft notice, pending review by the Data Protection Officer.',
@@ -702,7 +731,7 @@ export const en = {
     fareDetails: 'Fare details',
     otherRoutes: 'Other routes',
     pickStop: 'Pick a stop',
-    coming: (count: number, seats: number) => `${count} multicab${count === 1 ? '' : 's'} coming · ${seats} free seats`,
+    coming: (count: number) => `${count} multicab${count === 1 ? '' : 's'} coming`,
     noneComing: 'No multicab data near your stop',
     comingShort: (count: number) => `${count} coming`,
     recentRides: 'Recent rides',
@@ -797,7 +826,7 @@ export const en = {
     failedTitle: 'Check-in failed',
     // PRD 14: a check-in is sent over the internet; shown on the station card and when the send fails
     offlineTitle: 'You are offline',
-    offline: 'A check-in is sent over the internet. Connect to Wi-Fi or mobile data, then check in again.',
+    offline: 'Connect to Wi-Fi or mobile data, then check in again.',
     signIn: 'Sign in',
     failedBody: 'Try again in a moment.',
     // C1 UI pass: the sheet, after Google Maps' place sheet
@@ -1170,8 +1199,6 @@ export const en = {
     submitting: 'Please wait',
     toCreate: 'New here? Create an account',
     toSignIn: 'Have an account? Sign in',
-    // 2026-11-22 (PRD 10.3): the device ban
-    deviceNote: 'To keep suspended accounts from coming back, your account is linked to a scrambled code made from this phone. The phone’s own ID is not stored.',
     checkEmail: 'Check your email and open the link, then sign in.',
     cancel: 'Cancel',
   },

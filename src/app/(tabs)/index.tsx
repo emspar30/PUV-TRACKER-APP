@@ -1,11 +1,11 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { BellRing, Bus, CircleCheck, Crosshair, LocateFixed, Minus, Plus, WifiOff, X, Zap } from 'lucide-react-native';
+import { BellRing, Bus, CircleCheck, Crosshair, LocateFixed, TriangleAlert, WifiOff, X, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Logo, RoundButton, SkeletonCard, TopBar, type StatusTone } from '@/components';
+import { Logo, RoundButton, SkeletonCard, TopBar, ZoomPill, type StatusTone } from '@/components';
 import { useRepositories } from '@/data/live/useRepositories';
 import { TILESET } from '@/data/map/tileset';
 import { useRouteData } from '@/data/RouteDataProvider';
@@ -69,15 +69,17 @@ import {
 import { bestAlternative, overlappingRoutes } from '@/shared/routing/alternatives';
 import { nearestStop } from '@/shared/routing/describe';
 import { boundsOfLines, clipBounds } from '@/shared/geo/bounds';
-import { haversineMeters, type LatLon } from '@/shared/geo/haversine';
+import type { LatLon } from '@/shared/geo/haversine';
 import { projectOntoLine } from '@/shared/geo/line';
 import { withReturnLegs } from '@/shared/routing/loop';
 import type { RouteDirection } from '@/shared/routing/types';
 import { isNight } from '@/shared/backend/rules';
 import { ageSeconds, coverageOf, nudgeShown, routeCoverage } from '@/shared/telemetry/coverage';
 import { displayPosition, isGhostAge } from '@/shared/telemetry/deadReckoning';
+import { boundFor, reachAsk, type RelayReach } from '@/shared/relay/reach';
 import { nextStopOf } from '@/shared/telemetry/nextStop';
-import { seatTier } from '@/shared/telemetry/occupancy';
+import { onRoute, passedIds, routeCounts } from '@/shared/tracking/passing';
+import { hasSeats } from '@/shared/telemetry/occupancy';
 import { vehicleStatus } from '@/shared/telemetry/vehicleStatus';
 import { crossedDistance, crossesAlert, etaDistanceKm, etaNow, etaTo, hasArrived, trackEta, trackProgress } from '@/shared/tracking/eta';
 import { trackStatus } from '@/shared/tracking/status';
@@ -207,12 +209,13 @@ export default function MapScreen() {
   // CA1.1: with no route picked (All routes), the running multicabs of every route; a tap on one picks
   // its route
   const overviewRoutes = useMemo(() => routeCodesOf(lines), [lines]);
-  const overview = useRoutesVehicles(repos.vehicles, overviewRoutes, !focused || selectedRoute !== null);
+  // Owner, 2026-11-26: also while the route list is open over a picked route, for its counts
+  const overview = useRoutesVehicles(repos.vehicles, overviewRoutes, !focused || (selectedRoute !== null && !selectorOpen));
   const overviewVehicles = useMemo(
     () =>
       overview.vehicles.filter(
         (vehicle) =>
-          coverageOf(ageSeconds(vehicle.lastPacketMs, overview.nowMs)) !== 'none' && (filter === 'all' || seatTier(vehicle.seatsTaken) === 'green'),
+          coverageOf(ageSeconds(vehicle.lastPacketMs, overview.nowMs)) !== 'none' && (filter === 'all' || hasSeats(vehicle.seatsTaken)),
       ),
     [overview.vehicles, overview.nowMs, filter],
   );
@@ -240,13 +243,28 @@ export default function MapScreen() {
     const directionOf = new Map(lines.map((line) => [line.id, line.direction]));
     return live.vehicles.filter(
       (vehicle) =>
-        directions[directionOf.get(vehicle.lineId) ?? 'outbound'] && (filter === 'all' || seatTier(vehicle.seatsTaken) === 'green'),
+        directions[directionOf.get(vehicle.lineId) ?? 'outbound'] && (filter === 'all' || hasSeats(vehicle.seatsTaken)),
     );
   }, [live.vehicles, lines, directions, filter]);
   const coverage = routeCoverage(vehicles.map((vehicle) => ageSeconds(vehicle.lastPacketMs, live.nowMs)));
 
   // G0: the commuter's GPS fix, a simulated stop (Demo settings) or a long-press pin
   const commuter = useCommuterPosition();
+  // Owner, 2026-11-26: multicabs that passed the commuter fade (on a route the commuter is on)
+  const passedOverview = useMemo(() => passedIds(overviewVehicles, loopLines, commuter), [overviewVehicles, loopLines, commuter]);
+  const passedLive = useMemo(() => passedIds(vehicles, loopLines, commuter), [vehicles, loopLines, commuter]);
+  // The route list's counts: every multicab broadcasting now, whatever the seat filter
+  const counts = useMemo(
+    () =>
+      routeCounts(
+        overviewRoutes,
+        overview.vehicles.filter((vehicle) => coverageOf(ageSeconds(vehicle.lastPacketMs, overview.nowMs)) !== 'none'),
+        loopLines,
+        commuter,
+      ),
+    [overviewRoutes, overview.vehicles, overview.nowMs, loopLines, commuter],
+  );
+  const offSelectedRoute = selectedRoute !== null && commuter !== null && !onRoute(selectedRoute, loopLines, commuter);
   const trackLocation = useTrackLocation(focused);
   // Emjay, 2026-10-26: Relay is the middle button of the bottom bar; the Map opens the same form
   const openRelayForm = useRelayFormStore((store) => store.show);
@@ -308,6 +326,8 @@ export default function MapScreen() {
     if (sessionOver) stopTracking();
   }, [sessionOver, stopTracking]);
   const tracked = trackedId && !sessionOver ? (trackSource.vehicles.find((candidate) => candidate.id === trackedId) ?? null) : null;
+  // Phase 2: Moving, Stopped, In traffic or Off route, for the Track view and the traffic mark
+  const trackedStatus = tracked ? trackStatus(tracked, live.nowMs) : null;
   // 2026-11-24: "Here" within TRACK_HERE_M of the multicab, Passed once it has gone by (never a whole
   // loop away), else the ETA to the stop ahead of it nearest the commuter. The rider may walk to the
   // route, so without a stop ahead the boarding point may be up to a walk away from the line.
@@ -413,9 +433,10 @@ export default function MapScreen() {
         const picks =
           onRoute.length <= LIST_STOPS ? onRoute : [onRoute[0], onRoute[Math.floor(onRoute.length / HALF)], onRoute[onRoute.length - 1]];
         // EQ-13: the route's name without the leg ("Route 1 (Bancasi - Downtown)"), as in My Rides
-        return { code, name: main.name.split(',')[0] ?? main.name, color: colorOfRoute(code), stops: picks.map((stop) => stop.code) };
+        // Owner, 2026-11-26: stop names, not codes
+        return { code, name: main.name.split(',')[0] ?? main.name, color: colorOfRoute(code), stops: picks.map((stop) => stop.name), counts: counts.get(code) ?? null };
       }),
-    [lines, stops, colorOfRoute],
+    [lines, stops, colorOfRoute, counts],
   );
 
   const frame = useCallback(
@@ -449,6 +470,25 @@ export default function MapScreen() {
 
   // SB2: tracking one PUV is paid with Energy (free while Energy is off). AU1: everyone here is
   // signed in; the server can still answer that the session is gone
+  // Owner, 2026-11-26: a multicab whose sharing ends before the commuter's spot is tracked only after
+  // a warning, so no Energy goes on it by surprise
+  const confirmTrack = (id: string, reach: RelayReach | null) => {
+    if (reach !== 'ends_before') {
+      void startTracking(id);
+      return;
+    }
+    showDialog({
+      tone: 'warning',
+      icon: TriangleAlert,
+      title: strings.live.vehicle.reachTrackTitle,
+      body: strings.live.vehicle.reachTrackBody(ENERGY_TRACKING_COST),
+      actions: [
+        { label: strings.live.vehicle.reachTrackAnyway, onPress: () => void startTracking(id) },
+        { label: strings.common.close, variant: 'secondary' },
+      ],
+    });
+  };
+
   const startTracking = async (id: string) => {
     const routeCode = live.vehicles.find((candidate) => candidate.id === id)?.routeCode ?? selectedRoute;
     if (startingTrack.current || !routeCode) return;
@@ -617,7 +657,8 @@ export default function MapScreen() {
   // The tapped multicab's ETA to the commuter, and how far it is from them (PRD 7.4): along the
   // route when the line reaches them, else in a straight line
   const vehicleEta = vehicle && commuter ? etaNow(etaTo(vehicle, loopLines, commuter, MAX_WALK_PER_LEG_M), ageSeconds(vehicle.lastPacketMs, live.nowMs)) : null;
-  const vehicleKm = vehicle && commuter ? (etaDistanceKm(vehicleEta) ?? haversineMeters(vehicle, commuter) / METERS_PER_KM) : null;
+  const reachAheadM = vehicle ? reachAsk(vehicleEta, vehicle.demo === true) : null;
+  const vehicleBound = vehicle ? (boundFor(vehicle.lineId, loopLines, stops)?.name ?? null) : null;
   const stop = stops.find((candidate) => candidate.code === selectedStop) ?? null;
   // CA1.1: a card or bar under the buttons (a multicab, a stop, tracking, a relay, a location notice):
   // Tunie stays round then, so the column takes less room; with none it shows "Ask Tunie"
@@ -632,10 +673,14 @@ export default function MapScreen() {
     location.reducedMode;
   const selectedOption = routeOptions.find((option) => option.code === selectedRoute) ?? null;
   const zoomButtons = (
-    <TourTarget id="zoom" style={styles.zoom}>
-      <View style={styles.zoom} onLayout={(event) => setZoomHeight(event.nativeEvent.layout.height)}>
-        <RoundButton icon={Plus} label={strings.live.zoomIn} onPress={() => zoomBy(MAP_ZOOM_STEP)} />
-        <RoundButton icon={Minus} label={strings.live.zoomOut} onPress={() => zoomBy(-MAP_ZOOM_STEP)} />
+    <TourTarget id="zoom">
+      <View onLayout={(event) => setZoomHeight(event.nativeEvent.layout.height)}>
+        <ZoomPill
+          zoomInLabel={strings.live.zoomIn}
+          zoomOutLabel={strings.live.zoomOut}
+          onZoomIn={() => zoomBy(MAP_ZOOM_STEP)}
+          onZoomOut={() => zoomBy(-MAP_ZOOM_STEP)}
+        />
       </View>
     </TourTarget>
   );
@@ -670,6 +715,7 @@ export default function MapScreen() {
           <VehicleMarkers
             vehicles={overviewVehicles}
             nowMs={overview.nowMs}
+            passedIds={passedOverview}
             color={colors.primary}
             labels={state.tiles.glyphsUrl !== null}
             lineOf={lineOf}
@@ -692,8 +738,11 @@ export default function MapScreen() {
             selectedId={onTrackedRoute ? trackedId : selectedVehicle}
             // CA1.1: one multicab picked (its card open) or tracked: the others fade, so it stands out
             othersOpacity={onTrackedRoute || selectedVehicle !== null ? TRACK_OTHERS_OPACITY : 1}
+            passedIds={passedLive}
             lineOf={lineOf}
             relays={relays}
+            // Owner, 2026-11-30: only the tracker sees the traffic mark
+            trafficId={onTrackedRoute && trackedStatus?.kind === 'traffic' ? trackedId : null}
             onPressVehicle={(id) => {
               if (onTrackedRoute) return;
               setSelectedVehicle(id);
@@ -741,7 +790,9 @@ export default function MapScreen() {
                       ? coverage.coverage === 'none'
                         ? strings.live.status.nightHidden
                         : strings.live.status.night
-                      : null
+                      : offSelectedRoute
+                        ? strings.live.status.notYourSpot
+                        : null
                 }
                 onPress={() => setSelectorOpen(true)}
                 onCollapse={showAllRoutes}
@@ -847,7 +898,7 @@ export default function MapScreen() {
             progress={trackedProgress}
             etaTarget={etaTarget}
             passedMe={trackedPassedMe}
-            status={tracked ? trackStatus(tracked, live.nowMs) : null}
+            status={trackedStatus}
             alertOn={alertOn}
             alertMessage={
               alertOn && trackedEtaS !== null && trackedEtaS <= TRACK_ALERT_ETA_S
@@ -861,10 +912,11 @@ export default function MapScreen() {
           <VehicleCard
             vehicle={vehicle}
             nowMs={live.nowMs}
-            nextStop={nextStopOf(vehicle, loopLines, layers.stops)?.code ?? null}
+            nextStop={nextStopOf(vehicle, loopLines, layers.stops)?.name ?? null}
             status={vehicleStatus(vehicle, relays, live.nowMs)}
-            distanceKm={vehicleKm}
-            onTrack={() => void startTracking(vehicle.id)}
+            boundFor={vehicleBound}
+            reachAheadM={reachAheadM}
+            onTrack={(reach) => confirmTrack(vehicle.id, reach)}
             locationOff={trackLocation.status !== 'on'}
             onTurnOnLocation={trackLocation.turnOn}
             estimated={isGhostAge(ageSeconds(vehicle.lastPacketMs, live.nowMs))}
@@ -873,8 +925,8 @@ export default function MapScreen() {
         ) : stop ? (
           <View style={styles.stopCard}>
             <View style={styles.grow}>
-              <Text style={typography.headlineSm}>{stop.code}</Text>
-              <Text style={typography.bodyMd} numberOfLines={2}>
+              {/* Owner, 2026-11-26: the stop's name only; codes such as BAA mean nothing to most riders */}
+              <Text style={typography.headlineSm} numberOfLines={2}>
                 {stop.name}
               </Text>
             </View>
@@ -959,10 +1011,6 @@ const useStyles = makeStyles(({ colors, elevation }) => ({
   // The Routes button, at the right under the top bar
   routes: {
     alignSelf: 'flex-end',
-  },
-  // CA1.1: + and - as one group
-  zoom: {
-    gap: spacing.sm,
   },
   grow: {
     flex: 1,

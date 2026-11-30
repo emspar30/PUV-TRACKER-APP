@@ -181,6 +181,12 @@ export const TOAST_VISIBLE_MS = 4000;
 export const NOTIFICATIONS_KEEP = 30;
 // Other vehicles fade to this while one is tracked
 export const TRACK_OTHERS_OPACITY = 0.35;
+// Owner, 2026-11-26: the Map tells which multicabs will pass the commuter. Within ON_ROUTE_ROAD_M of
+// a route's road the commuter counts as on that route (the same distance as a check-in near the
+// route, CHECKIN_LINE_M); its multicabs that already passed them fade to PASSED_OPACITY (on a loop
+// they come round again, so they stay on the map) and the route list counts those still coming.
+export const ON_ROUTE_ROAD_M = 40;
+export const PASSED_OPACITY = 0.35;
 // Demo mode: the commuter waits at this stop, until "Use my location" (G0) gives a real position
 export const DEMO_COMMUTER_STOP_CODE = 'SMB';
 
@@ -208,10 +214,13 @@ export const OFFLINE_BUFFER_SIZE = 60;
 export const TELEMETRY_RETRY_MIN_S = 5;
 export const TELEMETRY_RETRY_MAX_S = 60;
 // The seats taken a relay's seat answer is sent as: the middle of each occupancy band below
-export const RELAY_SEATS_BY_TIER = { green: 3, amber: 9, red: 14 } as const;
+export const RELAY_SEATS_BY_TIER = { green: 2, yellow: 6, amber: 10, red: 15 } as const;
 
 // --- Occupancy, by seats taken (PRD 7.3). The capacity is one of the server values above.
-export const OCCUPANCY_GREEN_MAX_TAKEN = 6;
+// Owner, 2026-11-26: four levels of four seats each on 17 seats (the front seat counted): 0 to 4,
+// 5 to 8, 9 to 12, 13 to 17
+export const OCCUPANCY_GREEN_MAX_TAKEN = 4;
+export const OCCUPANCY_YELLOW_MAX_TAKEN = 8;
 export const OCCUPANCY_AMBER_MAX_TAKEN = 12;
 
 // --- Fare (PRD 12.4). TODO(placeholder): confirm against the official fare order.
@@ -503,6 +512,9 @@ export const ENERGY_NO_GPS_REPORT = 0;
 // Crowdsource ENERGY_FEED_REPORT. The two kinds above stay for the history of earlier relays.
 export const ENERGY_LIVE_REPORT = 1.0;
 export const ENERGY_FEED_REPORT = 0.5;
+// Owner, 2026-11-26 (server: 20261126000002_seat_status, app_config.energy_seat_status): the seat
+// status a rider gives as they get off earns this, once per relay
+export const ENERGY_SEAT_STATUS = 0.5;
 // RL2b: a multicab the rider relayed within this many hours is refused, even with others between
 export const RELAY_SAME_VEHICLE_GAP_H = 3;
 export const ENERGY_CHECKIN_ROUTE_COST = 0.3;
@@ -569,10 +581,22 @@ export const FLAGGED_KEEP_H = 24;
 export const BAN_YEARS = 100;
 export const BAN_READS_AFTER_YEARS = 10;
 export const MODERATION_LIST_DAYS = 7;
-// RL1 (PRD 8.1 step 8): a relay with GPS ends RELAY_ARRIVAL_COUNTDOWN_S after the rider comes within
-// RELAY_ARRIVAL_RADIUS_M of the destination they picked; leaving that radius cancels the countdown
-export const RELAY_ARRIVAL_RADIUS_M = 50;
-export const RELAY_ARRIVAL_COUNTDOWN_S = 60;
+// RL1 (PRD 8.1 step 8): a relay with GPS ends as arrived in any of three ways (owner, 2026-11-25,
+// after a field test where a multicab drove past the destination without stopping and the old
+// 50 m for 60 s countdown never finished):
+// - Reached: the rider's path between two readings comes within RELAY_ARRIVAL_REACHED_M of the
+//   destination (the path, so a fast pass between two readings still counts).
+// - Passed: after coming within RELAY_ARRIVAL_PASS_NEAR_M, the rider is RELAY_ARRIVAL_PASS_AWAY_M
+//   farther than their closest, on RELAY_ARRIVAL_PASS_READINGS new readings in a row (one reading of
+//   GPS jitter in a jam just before the stop does not end it). Walking away after getting off counts.
+// - Stopped near: the rider stays within RELAY_ARRIVAL_RADIUS_M for RELAY_ARRIVAL_COUNTDOWN_S;
+//   leaving that radius cancels the countdown.
+export const RELAY_ARRIVAL_REACHED_M = 10;
+export const RELAY_ARRIVAL_PASS_NEAR_M = 50;
+export const RELAY_ARRIVAL_PASS_AWAY_M = 30;
+export const RELAY_ARRIVAL_PASS_READINGS = 2;
+export const RELAY_ARRIVAL_RADIUS_M = 25;
+export const RELAY_ARRIVAL_COUNTDOWN_S = 10;
 // Emjay, 2026-11-02: once, when the rider first comes within this of the destination, a toast and a
 // vibration say to get ready to get off, before the arrival countdown above
 export const RELAY_GET_OFF_WARN_M = 300;
@@ -592,22 +616,27 @@ export const RELAY_TERMINAL_RADIUS_M = 100;
 // RELAY_CAP_ANSWER_MIN it ends. Keep sharing starts the hours again.
 export const RELAY_SESSION_CAP_H = 3;
 export const RELAY_CAP_ANSWER_MIN = 5;
-// RL1 (Emjay, D1, 2026-10-22): where multicabs wait long in traffic. Inside an active zone (within
-// HIGH_TRAFFIC_ZONE_RADIUS_M of its point, or of the straight stretch between its two points) the
-// idle clock is held, so a long red light or a jammed bridge never ends a relay. `hours` is a Manila
-// window, start and end minute included; null is all day.
-export const HIGH_TRAFFIC_ZONE_RADIUS_M = 150;
+// RL1 (Emjay, D1, 2026-10-22): where multicabs wait long in traffic. Inside an active zone the idle
+// clock is held, so a long red light or a jammed bridge (30 minutes to an hour) never ends a relay.
+// A zone with one point is a traffic light or intersection: its queue reaches up to
+// HIGH_TRAFFIC_LIGHT_RADIUS_M. A zone with two points is a jammed stretch of road: it counts within
+// HIGH_TRAFFIC_STRETCH_RADIUS_M of the straight line between them.
+// Owner, 2026-11-26: traffic cannot be predicted, so every zone is active in one Manila window,
+// HIGH_TRAFFIC_HOURS, start and end minute included.
+export const HIGH_TRAFFIC_LIGHT_RADIUS_M = 200;
+export const HIGH_TRAFFIC_STRETCH_RADIUS_M = 150;
+export const HIGH_TRAFFIC_HOURS: readonly [start: string, end: string] = ['15:30', '20:00'];
 export const HIGH_TRAFFIC_ZONES: readonly {
   id: string;
   name: string | null;
   points: readonly { lat: number; lon: number }[];
-  hours: readonly [start: string, end: string] | null;
 }[] = [
-  { id: 'HT1', name: null, points: [{ lat: 8.94764, lon: 125.540652 }], hours: null },
-  { id: 'HT2', name: null, points: [{ lat: 8.947401, lon: 125.536297 }], hours: null },
-  { id: 'HT3', name: null, points: [{ lat: 8.945686, lon: 125.531917 }], hours: null },
-  { id: 'RH1', name: null, points: [{ lat: 8.961681, lon: 125.602418 }], hours: ['16:00', '18:59'] },
-  // Emjay: the rush-hour jam runs the whole Magsaysay Bridge, from RH2 to RH3 (about 1.1 km, straight)
+  { id: 'HT1', name: null, points: [{ lat: 8.94764, lon: 125.540652 }] },
+  { id: 'HT2', name: null, points: [{ lat: 8.947401, lon: 125.536297 }] },
+  { id: 'HT3', name: null, points: [{ lat: 8.945686, lon: 125.531917 }] },
+  { id: 'HT4', name: null, points: [{ lat: 8.943436, lon: 125.540321 }] },
+  { id: 'RH1', name: null, points: [{ lat: 8.961681, lon: 125.602418 }] },
+  // Emjay: the jam runs the whole Magsaysay Bridge, from RH2 to RH3 (about 1.1 km, straight)
   {
     id: 'RH2-RH3',
     name: 'Magsaysay Bridge',
@@ -615,7 +644,26 @@ export const HIGH_TRAFFIC_ZONES: readonly {
       { lat: 8.951828, lon: 125.553233 },
       { lat: 8.947254, lon: 125.544264 },
     ],
-    hours: ['16:00', '18:59'],
+  },
+  // Owner, 2026-11-26: from ACE Medical Center south to the intersection (about 860 m, straight).
+  // Road works, so it may be removed later
+  {
+    id: 'RH4-RH5',
+    name: null,
+    points: [
+      { lat: 8.932864, lon: 125.539602 },
+      { lat: 8.925117, lon: 125.539613 },
+    ],
+  },
+  // Owner, 2026-11-30: Macapagal Bridge has slight traffic (about 1 km, straight). Mostly trucks and
+  // private vehicles use it; multicabs and motorcycles take Magsaysay Bridge
+  {
+    id: 'RH6-RH7',
+    name: 'Macapagal Bridge',
+    points: [
+      { lat: 8.922008, lon: 125.549008 },
+      { lat: 8.923294, lon: 125.558077 },
+    ],
   },
 ];
 // Phase 2 (field test, owner 2026-11-22): a short detour, such as a gas station or a blocked street.
@@ -645,6 +693,11 @@ export const RELAY_HEARTBEAT_MIN = 5;
 export const BATON_HEARTBEAT_S = 30;
 export const RELAY_LIVENESS_S = 90;
 export const PRIMARY_MIN_BATTERY_PCT = 30;
+// Owner, 2026-11-26 (option c): the multicab card says whether a multicab's sharing passes the
+// commuter's spot or ends before it. The server answers once per multicab per RELAY_REACH_ASK_MIN
+// (app_config.relay_reach_ask_min; it also allows relay_reach_slack_m of walking); the phone keeps
+// the answer as long and does not ask again.
+export const RELAY_REACH_ASK_MIN = 15;
 // DT1 (PRD 10.5): active detours are read again this often while the Map is open, and drawn dashed
 // (dash and gap in line widths) at this width
 export const DETOUR_REFRESH_MIN = 5;

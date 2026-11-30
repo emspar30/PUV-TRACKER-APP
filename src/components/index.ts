@@ -13,6 +13,7 @@ export { Logo } from './Logo';
 export { Chip, LineBadge, RouteChip, StatusPill, type StatusTone } from './Pills';
 export { OptionRow } from './OptionRow';
 export { RoundButton } from './RoundButton';
+export { ZoomPill } from './ZoomPill';
 export { Screen } from './Screen';
 export { SettingsGroup, SettingsRow } from './SettingsRow';
 export { Skeleton, SkeletonCard, SkeletonHero } from './Skeleton';

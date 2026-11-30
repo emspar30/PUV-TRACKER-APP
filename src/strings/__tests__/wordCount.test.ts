@@ -40,7 +40,9 @@ const mainScreen: Record<string, string> = {
   fareDisclaimer: en.ride.fareDisclaimer,
   offline: en.topBar.offline,
   unverified: en.live.vehicle.unverified,
-  fromYou: en.live.vehicle.fromYou(1.4),
+  boundFor: en.live.vehicle.boundFor('Caraga State University (Main Campus)'),
+  reachPasses: en.live.vehicle.reachPasses,
+  reachEndsBefore: en.live.vehicle.reachEndsBefore,
 };
 
 describe('AF1 word limits', () => {

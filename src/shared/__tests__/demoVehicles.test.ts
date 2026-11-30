@@ -11,13 +11,15 @@ import {
   DEMO_STOP_MIN_S,
   DEMO_TERMINAL_MAX_S,
   DEMO_TERMINAL_MIN_S,
+  RELAY_SEATS_BY_TIER,
+  VEHICLE_CAPACITY_SEATS,
 } from '../config';
 import { demoFleetConfig, demoSnapshot, lastPacketS, planDemoFleet, positionAt } from '../demo/simulate';
 import { projectOntoLine } from '../geo/line';
 import { withReturnLegs } from '../routing/loop';
 import type { DirectedLine } from '../routing/types';
 import { ageSeconds, coverageOf, routeCoverage } from '../telemetry/coverage';
-import { seatTier } from '../telemetry/occupancy';
+import { hasSeats, SEAT_TIERS, seatTier } from '../telemetry/occupancy';
 import { isStopped } from '../telemetry/stopped';
 import { FIXTURE_OUTBOUND, FIXTURE_RETURN, FIXTURE_STOPS, pointAt } from './fixtures/routeFixture';
 
@@ -120,12 +122,12 @@ describe('demo fleet plan', () => {
     }
   });
 
-  it('seats stay between 0 and 16 and the route shows more than one tier', () => {
+  it('seats stay between 0 and the capacity and the route shows more than one tier', () => {
     const plans = fleet.filter((plan) => plan.routeCode === 'T1');
     const tiers = new Set(plans.map((plan) => seatTier(plan.legs[0].seats)));
     expect(tiers.size).toBeGreaterThan(1);
     for (const plan of fleet) for (const leg of plan.legs) expect(leg.seats).toBeGreaterThanOrEqual(0);
-    for (const plan of fleet) for (const leg of plan.legs) expect(leg.seats).toBeLessThanOrEqual(16);
+    for (const plan of fleet) for (const leg of plan.legs) expect(leg.seats).toBeLessThanOrEqual(VEHICLE_CAPACITY_SEATS);
   });
 
   it('a fixed seed and time give known numbers (a change here means the simulation changed)', () => {
@@ -268,14 +270,25 @@ describe('coverage (PRD 7.3)', () => {
   });
 });
 
-describe('seat tiers (PRD 7.3, of 16)', () => {
-  it('6 green, 7 amber, 12 amber, 13 red', () => {
+describe('seat levels (PRD 7.3; owner 2026-11-26: four levels of 17 seats)', () => {
+  it('0 to 4 green, 5 to 8 yellow, 9 to 12 amber, 13 to 17 red', () => {
     expect(seatTier(0)).toBe('green');
-    expect(seatTier(6)).toBe('green');
-    expect(seatTier(7)).toBe('amber');
+    expect(seatTier(4)).toBe('green');
+    expect(seatTier(5)).toBe('yellow');
+    expect(seatTier(8)).toBe('yellow');
+    expect(seatTier(9)).toBe('amber');
     expect(seatTier(12)).toBe('amber');
     expect(seatTier(13)).toBe('red');
-    expect(seatTier(16)).toBe('red');
+    expect(seatTier(17)).toBe('red');
+  });
+
+  it('the Seats available filter keeps Many seats and Some seats', () => {
+    expect(hasSeats(8)).toBe(true);
+    expect(hasSeats(9)).toBe(false);
+  });
+
+  it('a relay sends seats inside its level', () => {
+    for (const tier of SEAT_TIERS) expect(seatTier(RELAY_SEATS_BY_TIER[tier])).toBe(tier);
   });
 });
 

@@ -24,6 +24,7 @@ import {
   ETA_MOVING_WINDOW_S,
   OCCUPANCY_AMBER_MAX_TAKEN,
   OCCUPANCY_GREEN_MAX_TAKEN,
+  OCCUPANCY_YELLOW_MAX_TAKEN,
   ROUTE_STOP_MAX_DISTANCE_M,
   STATIONARY_DURATION_S,
   VEHICLE_CAPACITY_SEATS,
@@ -119,9 +120,14 @@ const DEG_TO_RAD = Math.PI / HALF_TURN_DEG;
 const LABEL_DIGITS = 2;
 // Stops this close to either end of a line are left to the terminal stop
 const END_MARGIN_KM = 0.05;
-// Starting seats cycle through the three tiers, so a route shows green, amber and red
+// Starting seats cycle through the four levels, so a route shows green, yellow, amber and red
 const TIER_MARGIN = 2;
-const START_SEATS = [OCCUPANCY_GREEN_MAX_TAKEN - TIER_MARGIN, OCCUPANCY_AMBER_MAX_TAKEN - TIER_MARGIN, VEHICLE_CAPACITY_SEATS - 1];
+const START_SEATS = [
+  OCCUPANCY_GREEN_MAX_TAKEN - TIER_MARGIN,
+  OCCUPANCY_YELLOW_MAX_TAKEN - TIER_MARGIN,
+  OCCUPANCY_AMBER_MAX_TAKEN - TIER_MARGIN,
+  VEHICLE_CAPACITY_SEATS - 1,
+];
 // Starting seats vary by up to this many either way
 const SEAT_JITTER = 1;
 const MIN_LINE_POINTS = 2;

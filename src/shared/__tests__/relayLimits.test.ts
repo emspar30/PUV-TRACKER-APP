@@ -1,10 +1,13 @@
 // RL1 (PRD 8.1, 8.4; Emjay's D1 to D3, 2026-10-22): how a relay with GPS ends by itself.
 
 import {
-  HIGH_TRAFFIC_ZONE_RADIUS_M,
+  HIGH_TRAFFIC_LIGHT_RADIUS_M,
+  HIGH_TRAFFIC_STRETCH_RADIUS_M,
   HIGH_TRAFFIC_ZONES,
   RELAY_ARRIVAL_COUNTDOWN_S,
+  RELAY_ARRIVAL_PASS_NEAR_M,
   RELAY_ARRIVAL_RADIUS_M,
+  RELAY_ARRIVAL_REACHED_M,
   RELAY_CAP_ANSWER_MIN,
   RELAY_CHECK_S,
   RELAY_GET_OFF_WARN_M,
@@ -20,6 +23,7 @@ import type { LatLon } from '../geo/haversine';
 import type { RelayBroadcast } from '../relay/broadcast';
 import {
   activeZone,
+  approachM,
   arrivalLeftS,
   askedWatch,
   askInMin,
@@ -76,28 +80,90 @@ function run(relay: RelayBroadcast, watch: RelayWatch, position: LatLon | null, 
   return { watch: current, end: null as RelayEnd | null, atMs: toMs };
 }
 
-describe('RL1 arrival countdown', () => {
+// Feeds the positions in order, one new reading every 2 s from DAY
+function ride(relay: RelayBroadcast, positions: LatLon[]) {
+  let watch = startWatch(DAY);
+  let end: RelayEnd | null = null;
+  positions.forEach((position, index) => {
+    if (end) return;
+    watch = watchRelay(watch, relay, position, DAY + index * 2 * S);
+    end = relayEnd(relay, watch, DAY + index * 2 * S);
+  });
+  return { watch, end };
+}
+
+describe('RL1 arrival: stopped near (the short countdown)', () => {
   const relay = session(DAY);
 
   it('starts within the radius and ends the relay after the countdown', () => {
     const at = north(DEST, RELAY_ARRIVAL_RADIUS_M - 1);
     const watch = watchRelay(startWatch(DAY), relay, at, DAY);
     expect(watch.arrivingSinceMs).toBe(DAY);
-    expect(arrivalLeftS(watch, DAY + 18 * S)).toBe(RELAY_ARRIVAL_COUNTDOWN_S - 18);
+    expect(arrivalLeftS(watch, DAY + 4 * S)).toBe(RELAY_ARRIVAL_COUNTDOWN_S - 4);
     expect(relayEnd(relay, watch, DAY + (RELAY_ARRIVAL_COUNTDOWN_S - 1) * S)).toBeNull();
     expect(relayEnd(relay, watch, DAY + RELAY_ARRIVAL_COUNTDOWN_S * S)).toBe('arrived');
   });
 
   it('keeps its start while the rider stays, and leaving the radius cancels it', () => {
-    const inside = watchRelay(startWatch(DAY), relay, north(DEST, 10), DAY);
-    const still = watchRelay(inside, relay, north(DEST, 20), DAY + 30 * S);
+    const inside = watchRelay(startWatch(DAY), relay, north(DEST, 20), DAY);
+    const still = watchRelay(inside, relay, north(DEST, 22), DAY + 3 * S);
     expect(still.arrivingSinceMs).toBe(DAY);
-    const left = watchRelay(still, relay, north(DEST, RELAY_ARRIVAL_RADIUS_M + 10), DAY + 40 * S);
+    // Out of the radius, but not far enough past the closest approach to count as passed
+    const left = watchRelay(still, relay, north(DEST, RELAY_ARRIVAL_RADIUS_M + 10), DAY + 5 * S);
     expect(left.arrivingSinceMs).toBeNull();
-    expect(arrivalLeftS(left, DAY + 40 * S)).toBeNull();
+    expect(arrivalLeftS(left, DAY + 5 * S)).toBeNull();
     expect(relayEnd(relay, left, DAY + 2 * MIN)).toBeNull();
     // Back inside: a new countdown
-    expect(watchRelay(left, relay, north(DEST, 10), DAY + 50 * S).arrivingSinceMs).toBe(DAY + 50 * S);
+    expect(watchRelay(left, relay, north(DEST, 20), DAY + 8 * S).arrivingSinceMs).toBe(DAY + 8 * S);
+  });
+});
+
+describe('RL1 arrival: reached (owner, 2026-11-25)', () => {
+  const relay = session(DAY);
+
+  it(`ends at once within ${RELAY_ARRIVAL_REACHED_M} m`, () => {
+    expect(ride(relay, [north(DEST, 200), north(DEST, 60), north(DEST, RELAY_ARRIVAL_REACHED_M - 1)]).end).toBe('arrived');
+    expect(ride(relay, [north(DEST, 200), north(DEST, 60), north(DEST, RELAY_ARRIVAL_REACHED_M + 5)]).end).toBeNull();
+  });
+
+  it('counts a fast pass with one reading on each side of the destination', () => {
+    const watch = ride(relay, [north(DEST, 200), north(DEST, 40), north(DEST, -40)]);
+    expect(watch.end).toBe('arrived');
+    expect(approachM(DEST, north(DEST, 40), north(DEST, -40))).toBeLessThan(1);
+  });
+});
+
+describe('RL1 arrival: passed (owner, 2026-11-25)', () => {
+  // The road runs 30 m east of the destination (a pin set back from the road): the multicab passes
+  // 30 m away and never comes within the reached distance
+  const relay = session(DAY);
+  const road = (northM: number) => ({ lat: DEST.lat + northM * DEG_PER_M, lon: DEST.lon + 30 * DEG_PER_M });
+
+  it('ends after two readings well past the closest approach, without stopping', () => {
+    const result = ride(relay, [road(300), road(100), road(0), road(-30), road(-60), road(-80)]);
+    expect(result.end).toBe('arrived');
+    expect(result.watch.closestM).toBeCloseTo(30, 0);
+  });
+
+  it('one jittery reading does not end it', () => {
+    const watch = ride(relay, [road(100), road(20), road(-55), road(5)]).watch;
+    expect(watch.awayReadings).toBe(0);
+    expect(relayEnd(relay, watch, DAY + MIN)).toBeNull();
+  });
+
+  it('a clock tick on the same position is not a second reading', () => {
+    const near = ride(relay, [road(100), road(0), road(-60)]).watch;
+    expect(near.awayReadings).toBe(1);
+    const tick = watchRelay(near, relay, road(-60), DAY + 30 * S);
+    expect(tick.awayReadings).toBe(1);
+    expect(relayEnd(relay, tick, DAY + 30 * S)).toBeNull();
+  });
+
+  it(`does not count a pass farther than ${RELAY_ARRIVAL_PASS_NEAR_M} m`, () => {
+    const far = (northM: number) => ({ lat: DEST.lat + northM * DEG_PER_M, lon: DEST.lon + 80 * DEG_PER_M });
+    const result = ride(relay, [far(300), far(0), far(-100), far(-200), far(-300)]);
+    expect(result.end).toBeNull();
+    expect(result.watch.closestM).toBeNull();
   });
 });
 
@@ -153,31 +219,36 @@ describe('RL1 idle stop', () => {
   });
 });
 
-describe('RL1 high-traffic zones (D1)', () => {
-  it('an all-day zone holds the idle clock at any hour', () => {
-    const relay = session(DAY);
-    expect(run(relay, startWatch(DAY), spot('HT1'), DAY, DAY + 2 * HOUR).end).toBeNull();
-    const night = Date.UTC(2026, 9, 22, 15, 0, 0);
-    expect(run(session(night), startWatch(night), spot('HT2'), night, night + HOUR).end).toBeNull();
+describe('RL1 high-traffic zones (D1; every zone 15:30 to 20:00 Manila, owner 2026-11-26)', () => {
+  // About 110 km per degree of longitude this close to the equator (cos 8.93 degrees)
+  const east = (from: LatLon, m: number) => ({ lat: from.lat, lon: from.lon + m / (111_320 * Math.cos((from.lat * Math.PI) / 180)) });
+  const JAM = 'RH4-RH5';
+  const jamMiddle = { lat: (spot(JAM, 0).lat + spot(JAM, 1).lat) / 2, lon: (spot(JAM, 0).lon + spot(JAM, 1).lon) / 2 };
+
+  it('holds the idle clock in its hours, at every zone', () => {
+    for (const zone of HIGH_TRAFFIC_ZONES) {
+      expect(run(session(RUSH), startWatch(RUSH), spot(zone.id), RUSH, RUSH + 2 * HOUR).end).toBeNull();
+    }
   });
 
-  it('counts within its radius only', () => {
-    expect(activeZone(north(spot('HT3'), HIGH_TRAFFIC_ZONE_RADIUS_M - 10), DAY)?.id).toBe('HT3');
-    expect(activeZone(north(spot('HT3'), HIGH_TRAFFIC_ZONE_RADIUS_M + 10), DAY)).toBeNull();
-  });
-
-  it('a rush-hour zone holds the clock from 16:00 to 18:59 Manila only', () => {
-    expect(activeZone(spot('RH1'), RUSH)?.id).toBe('RH1');
-    expect(activeZone(spot('RH1'), DAY)).toBeNull();
-    // 15:59 and 19:00 Manila
-    expect(activeZone(spot('RH1'), Date.UTC(2026, 9, 22, 7, 59, 0))).toBeNull();
-    expect(activeZone(spot('RH1'), Date.UTC(2026, 9, 22, 11, 0, 0))).toBeNull();
-    expect(run(session(RUSH), startWatch(RUSH), spot('RH1'), RUSH, RUSH + HOUR + 59 * MIN).end).toBeNull();
-    const morning = run(session(DAY), startWatch(DAY), spot('RH1'), DAY, DAY + HOUR);
+  it('counts from 15:30 to 20:00 Manila only', () => {
+    // 15:29, 15:30, 20:00 and 20:01 Manila
+    expect(activeZone(spot('HT1'), Date.UTC(2026, 9, 22, 7, 29, 0))).toBeNull();
+    expect(activeZone(spot('HT1'), Date.UTC(2026, 9, 22, 7, 30, 0))?.id).toBe('HT1');
+    expect(activeZone(spot('HT1'), Date.UTC(2026, 9, 22, 12, 0, 0))?.id).toBe('HT1');
+    expect(activeZone(spot('HT1'), Date.UTC(2026, 9, 22, 12, 1, 0))).toBeNull();
+    const morning = run(session(DAY), startWatch(DAY), spot('HT1'), DAY, DAY + HOUR);
     expect(morning.end).toBe('idle');
+    expect(morning.atMs).toBe(DAY + RELAY_IDLE_MIN * MIN);
   });
 
-  it('the Magsaysay Bridge counts along its whole length at rush hour, not only at its ends', () => {
+  it('a traffic light counts within its queue length', () => {
+    expect(activeZone(north(spot('HT3'), HIGH_TRAFFIC_LIGHT_RADIUS_M - 10), RUSH)?.id).toBe('HT3');
+    expect(activeZone(north(spot('HT3'), HIGH_TRAFFIC_LIGHT_RADIUS_M + 10), RUSH)).toBeNull();
+    expect(activeZone(spot('HT4'), RUSH)?.id).toBe('HT4');
+  });
+
+  it('the Magsaysay Bridge counts along its whole length, not only at its ends', () => {
     expect(activeZone(spot(BRIDGE, 0), RUSH)?.name).toBe('Magsaysay Bridge');
     expect(activeZone(spot(BRIDGE, 1), RUSH)?.id).toBe(BRIDGE);
     // The middle is about 550 m from either end
@@ -189,13 +260,20 @@ describe('RL1 high-traffic zones (D1)', () => {
     expect(run(session(RUSH), startWatch(RUSH), bridgeMiddle, RUSH, RUSH + HOUR).end).toBeNull();
   });
 
+  it('the stretch from ACE Medical Center to the intersection counts along it, within its width', () => {
+    // The middle is about 430 m from either end, farther than a light's queue
+    expect(activeZone(jamMiddle, RUSH)?.id).toBe(JAM);
+    expect(activeZone(east(jamMiddle, HIGH_TRAFFIC_STRETCH_RADIUS_M - 10), RUSH)?.id).toBe(JAM);
+    expect(activeZone(east(jamMiddle, HIGH_TRAFFIC_STRETCH_RADIUS_M + 10), RUSH)).toBeNull();
+  });
+
   it('the clock starts when the rider leaves the zone', () => {
-    const relay = session(DAY);
-    const held = run(relay, startWatch(DAY), spot('HT1'), DAY, DAY + HOUR);
-    const away = north(spot('HT1'), HIGH_TRAFFIC_ZONE_RADIUS_M + 100);
-    const after = run(relay, held.watch, away, DAY + HOUR, DAY + 2 * HOUR);
+    const relay = session(RUSH);
+    const held = run(relay, startWatch(RUSH), spot('HT1'), RUSH, RUSH + HOUR);
+    const away = north(spot('HT1'), HIGH_TRAFFIC_LIGHT_RADIUS_M + 100);
+    const after = run(relay, held.watch, away, RUSH + HOUR, RUSH + 2 * HOUR);
     expect(after.end).toBe('idle');
-    expect(after.atMs).toBe(DAY + HOUR + RELAY_IDLE_MIN * MIN);
+    expect(after.atMs).toBe(RUSH + HOUR + RELAY_IDLE_MIN * MIN);
   });
 });
 

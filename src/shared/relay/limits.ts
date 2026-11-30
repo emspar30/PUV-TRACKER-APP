@@ -1,10 +1,12 @@
 // RL1 (PRD 8.1 step 8, 8.4; Emjay's D1 to D3, 2026-10-22): when a relay with GPS ends by itself.
-// - Arrival: the rider stays within RELAY_ARRIVAL_RADIUS_M of the destination for
-//   RELAY_ARRIVAL_COUNTDOWN_S; leaving the radius cancels the countdown.
+// - Arrival (owner, 2026-11-25): reached (the path between two readings comes within
+//   RELAY_ARRIVAL_REACHED_M), passed (RELAY_ARRIVAL_PASS_AWAY_M past the closest approach, once within
+//   RELAY_ARRIVAL_PASS_NEAR_M, on RELAY_ARRIVAL_PASS_READINGS new readings in a row), or stopped near
+//   (within RELAY_ARRIVAL_RADIUS_M for RELAY_ARRIVAL_COUNTDOWN_S; leaving the radius cancels it).
 // - Idle: the rider stays within RELAY_IDLE_RADIUS_M of one spot for RELAY_IDLE_MIN, or
-//   RELAY_IDLE_TERMINAL_MIN at a terminal. Inside an active high-traffic zone (HIGH_TRAFFIC_ZONES) the
-//   idle clock is held, so a long red light never ends a relay. A still phone gets no new fixes, so
-//   the last known position counts as where the rider still is.
+//   RELAY_IDLE_TERMINAL_MIN at a terminal. Inside a high-traffic zone (HIGH_TRAFFIC_ZONES) during
+//   HIGH_TRAFFIC_HOURS the idle clock is held, so a long red light never ends a relay. A still
+//   phone gets no new fixes, so the last known position counts as where the rider still is.
 // - Cap: RELAY_SESSION_CAP_H after the start, or after the last "Keep sharing", the rider is asked
 //   "Still riding?"; with no answer within RELAY_CAP_ANSWER_MIN the relay ends.
 // - Get off soon (Emjay, 2026-11-02): once, when the rider first comes within RELAY_GET_OFF_WARN_M
@@ -18,10 +20,16 @@
 
 import { inManilaWindow } from '../backend/rules';
 import {
-  HIGH_TRAFFIC_ZONE_RADIUS_M,
+  HIGH_TRAFFIC_HOURS,
+  HIGH_TRAFFIC_LIGHT_RADIUS_M,
+  HIGH_TRAFFIC_STRETCH_RADIUS_M,
   HIGH_TRAFFIC_ZONES,
   RELAY_ARRIVAL_COUNTDOWN_S,
+  RELAY_ARRIVAL_PASS_AWAY_M,
+  RELAY_ARRIVAL_PASS_NEAR_M,
+  RELAY_ARRIVAL_PASS_READINGS,
   RELAY_ARRIVAL_RADIUS_M,
+  RELAY_ARRIVAL_REACHED_M,
   RELAY_CAP_ANSWER_MIN,
   RELAY_GET_OFF_WARN_M,
   RELAY_IDLE_MIN,
@@ -58,6 +66,14 @@ export type RelayWatch = {
   getOffSoon: boolean;
   // Phase 2: since when the rider has been off the route line, and the farthest from it; null on it
   offRoute: { sinceMs: number; farthestM: number } | null;
+  // The last position looked at; null before the first
+  last: LatLon | null;
+  // True once the path between two readings came within RELAY_ARRIVAL_REACHED_M of the destination
+  reached: boolean;
+  // Closest approach to the destination, once within RELAY_ARRIVAL_PASS_NEAR_M; null before
+  closestM: number | null;
+  // New readings in a row RELAY_ARRIVAL_PASS_AWAY_M or more past the closest approach
+  awayReadings: number;
 };
 
 export type RelayEnd = 'arrived' | 'idle' | 'capped' | 'detour';
@@ -65,7 +81,32 @@ export type RelayEnd = 'arrived' | 'idle' | 'capped' | 'detour';
 export type HighTrafficZone = (typeof HIGH_TRAFFIC_ZONES)[number];
 
 export function startWatch(startedMs: number): RelayWatch {
-  return { arrivingSinceMs: null, idle: null, capFromMs: startedMs, askedMs: null, destinationM: null, getOffSoon: false, offRoute: null };
+  return {
+    arrivingSinceMs: null,
+    idle: null,
+    capFromMs: startedMs,
+    askedMs: null,
+    destinationM: null,
+    getOffSoon: false,
+    offRoute: null,
+    last: null,
+    reached: false,
+    closestM: null,
+    awayReadings: 0,
+  };
+}
+
+// Metres from the destination to the straight path between two readings (to the reading itself
+// without an earlier one), so a reading on each side of the destination still counts as reaching it
+export function approachM(destination: LatLon, from: LatLon | null, to: LatLon): number {
+  if (!from) return haversineMeters(to, destination);
+  return projectOntoLine(
+    [
+      [from.lon, from.lat],
+      [to.lon, to.lat],
+    ],
+    destination,
+  ).offsetM;
 }
 
 // Metres from the position to the route: its nearest line, or a terminal (a terminal's parking may
@@ -85,14 +126,15 @@ export function zoneDistanceM(position: LatLon, zone: HighTrafficZone): number {
   ).offsetM;
 }
 
-// The high-traffic zone the position is in at this time, or null. A rush-hour zone counts only in its hours.
+// How far from its point or line a zone reaches: a light's queue, or a jammed stretch's width
+export function zoneRadiusM(zone: HighTrafficZone): number {
+  return zone.points.length > 1 ? HIGH_TRAFFIC_STRETCH_RADIUS_M : HIGH_TRAFFIC_LIGHT_RADIUS_M;
+}
+
+// The high-traffic zone the position is in at this time, or null. Zones count only in HIGH_TRAFFIC_HOURS.
 export function activeZone(position: LatLon, nowMs: number, zones: readonly HighTrafficZone[] = HIGH_TRAFFIC_ZONES): HighTrafficZone | null {
-  return (
-    zones.find(
-      (zone) =>
-        (zone.hours === null || inManilaWindow(nowMs, zone.hours[0], zone.hours[1])) && zoneDistanceM(position, zone) <= HIGH_TRAFFIC_ZONE_RADIUS_M,
-    ) ?? null
-  );
+  if (!inManilaWindow(nowMs, HIGH_TRAFFIC_HOURS[0], HIGH_TRAFFIC_HOURS[1])) return null;
+  return zones.find((zone) => zoneDistanceM(position, zone) <= zoneRadiusM(zone)) ?? null;
 }
 
 // The watch after a position (or a clock tick with the same position). Without a position nothing changes.
@@ -109,6 +151,11 @@ export function watchRelay(watch: RelayWatch, session: RelayBroadcast, position:
     offsetM === null || offsetM <= SHORT_DETOUR_FROM_M
       ? null
       : { sinceMs: watch.offRoute?.sinceMs ?? nowMs, farthestM: Math.max(watch.offRoute?.farthestM ?? 0, offsetM) };
+  // A clock tick looks at the same position again: it is not a new reading for the pass rule
+  const fresh = !watch.last || watch.last.lat !== position.lat || watch.last.lon !== position.lon;
+  const nearestM = approachM(session.destination, watch.last, position);
+  const closestM = watch.closestM !== null ? Math.min(watch.closestM, nearestM) : nearestM <= RELAY_ARRIVAL_PASS_NEAR_M ? nearestM : null;
+  const away = closestM !== null && destinationM >= closestM + RELAY_ARRIVAL_PASS_AWAY_M;
   return {
     ...watch,
     arrivingSinceMs: arriving ? (watch.arrivingSinceMs ?? nowMs) : null,
@@ -116,6 +163,10 @@ export function watchRelay(watch: RelayWatch, session: RelayBroadcast, position:
     destinationM,
     getOffSoon,
     offRoute,
+    last: { lat: position.lat, lon: position.lon },
+    reached: watch.reached || nearestM <= RELAY_ARRIVAL_REACHED_M,
+    closestM,
+    awayReadings: !away ? 0 : fresh ? watch.awayReadings + 1 : watch.awayReadings,
   };
 }
 
@@ -142,6 +193,7 @@ export const renewedWatch = (watch: RelayWatch, nowMs: number): RelayWatch => ({
 
 // Why the relay ends now, or null while it goes on
 export function relayEnd(session: RelayBroadcast, watch: RelayWatch, nowMs: number): RelayEnd | null {
+  if (watch.reached || watch.awayReadings >= RELAY_ARRIVAL_PASS_READINGS) return 'arrived';
   if (watch.arrivingSinceMs !== null && nowMs - watch.arrivingSinceMs >= RELAY_ARRIVAL_COUNTDOWN_S * MS_PER_S) return 'arrived';
   if (detourExceeded(watch, nowMs)) return 'detour';
   if (watch.idle && nowMs - watch.idle.sinceMs >= idleLimitMin(session, watch.idle.at) * MS_PER_MIN) return 'idle';

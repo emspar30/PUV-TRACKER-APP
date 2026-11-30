@@ -59,6 +59,7 @@ export type MapPaint = {
   tripDestination: string;
   tripPointStroke: string;
   occupancyGreen: string;
+  occupancyYellow: string;
   occupancyAmber: string;
   occupancyRed: string;
   stale: string;
@@ -191,6 +192,7 @@ export const MAP_PAINTS: Record<ThemeScheme, MapPaint> = {
     tripDestination: '#b3261e',
     tripPointStroke: '#ffffff',
     occupancyGreen: '#137333',
+    occupancyYellow: '#a08800',
     occupancyAmber: '#c26401',
     occupancyRed: '#b3261e',
     stale: '#5f6368',
@@ -210,6 +212,7 @@ export const MAP_PAINTS: Record<ThemeScheme, MapPaint> = {
     tripDestination: '#EF233C',
     tripPointStroke: '#FFFFFF',
     occupancyGreen: '#34D399',
+    occupancyYellow: '#FDE047',
     occupancyAmber: '#FFB703',
     occupancyRed: '#FF6B7A',
     stale: '#94A3B8',

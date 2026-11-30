@@ -2,7 +2,7 @@ import { Armchair, BellRing, Bus, Square } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 
 import { Button, IconTile, StatusPill, type IconTone } from '@/components';
-import { ETA_MAX_KM, VEHICLE_CAPACITY_SEATS } from '@/shared/config';
+import { ETA_MAX_KM } from '@/shared/config';
 import { etaDistanceKm, type Eta, type TrackProgress } from '@/shared/tracking/eta';
 import type { TrackStatus } from '@/shared/tracking/status';
 import { ageSeconds } from '@/shared/telemetry/coverage';
@@ -34,7 +34,8 @@ const STOP_BUTTON = MIN_TOUCH_TARGET + spacing.xs;
 const SEGMENT_HEIGHT = spacing.xs;
 const ICON_SIZE = spacing.md + spacing.xs;
 // EQ-5: the seats tile in the vehicle's seat-tier colour, as on the vehicle card and the map halo
-const TIER_TONE: Record<SeatTier, IconTone> = { green: 'success', amber: 'warning', red: 'danger' };
+// Some seats and Few seats both take the warning tone; the words tell them apart
+const TIER_TONE: Record<SeatTier, IconTone> = { green: 'success', yellow: 'warning', amber: 'warning', red: 'danger' };
 
 // Tracking one multicab (L2, PRD 19.2 D9): the ETA to the commuter's stop, where the vehicle is among
 // the stops, the vehicle and its seats, an in-app arrival alert (blue when on), and Stop (red).
@@ -58,7 +59,6 @@ export function TrackingPanel({
   const { colors, typography, elevation } = useTheme();
   const t = strings.live.tracking;
   const age = vehicle ? strings.live.vehicle.ageSeconds(ageSeconds(vehicle.lastPacketMs, nowMs)) : null;
-  const free = vehicle ? Math.max(0, VEHICLE_CAPACITY_SEATS - vehicle.seatsTaken) : 0;
   // The distance shows also while the ETA is hidden (slow or over 10 km, PRD 19.4)
   const distanceKm = etaDistanceKm(eta);
   // No position for COVERAGE_LIVE_MAX_AGE_S: the time is hidden and the marker is Estimated (CF1)
@@ -81,9 +81,9 @@ export function TrackingPanel({
             ? t.unknown
             : t.lost;
   const segments = [
-    { label: progress.passed?.code ?? '—', caption: t.departed, done: true },
-    { label: progress.next?.code ?? '—', caption: t.next, done: eta?.kind === 'passed' },
-    { label: progress.mine?.code ?? '—', caption: t.yourStop, done: eta?.kind === 'passed' },
+    { label: progress.passed?.name ?? '—', caption: t.departed, done: true },
+    { label: progress.next?.name ?? '—', caption: t.next, done: eta?.kind === 'passed' },
+    { label: progress.mine?.name ?? '—', caption: t.yourStop, done: eta?.kind === 'passed' },
   ];
 
   return (
@@ -94,7 +94,7 @@ export function TrackingPanel({
             <Text style={typography.headlineLg}>{headline}</Text>
             {distanceKm !== null && !(eta?.kind === 'approaching' && eta.here) ? (
               <Text style={typography.bodySm}>
-                {etaTarget === 'mine' && progress.mine ? t.awayTo(distanceKm, progress.mine.code) : t.away(distanceKm)}
+                {etaTarget === 'mine' && progress.mine ? t.awayTo(distanceKm) : t.away(distanceKm)}
               </Text>
             ) : eta?.kind === 'passed' && eta.nextRoundKm !== undefined ? (
               <Text style={typography.bodySm}>{t.nextRound(eta.nextRoundKm)}</Text>
@@ -109,7 +109,7 @@ export function TrackingPanel({
             ) : passedMe ? (
               <StatusPill label={t.passedYou} tone="warning" />
             ) : eta?.kind === 'approaching' && etaTarget === 'next' && progress.next ? (
-              <StatusPill label={t.toNextStop(progress.next.code)} tone="neutral" />
+              <StatusPill label={t.toNextStop} tone="neutral" />
             ) : null}
           </View>
         </View>
@@ -125,7 +125,8 @@ export function TrackingPanel({
         {segments.map((segment, index) => (
           <View key={index} style={styles.segment}>
             <View style={[styles.bar, segment.done || index === 0 ? styles.barDone : index === 1 ? styles.barNow : null]} />
-            <Text style={typography.labelMd} numberOfLines={1}>
+            {/* Stop names (owner, 2026-11-26): two lines, then cut with an ellipsis */}
+            <Text style={typography.labelMd} numberOfLines={2}>
               {segment.label}
             </Text>
             <Text style={typography.bodySm}>{segment.caption}</Text>
@@ -147,8 +148,10 @@ export function TrackingPanel({
           <View style={styles.card}>
             <IconTile icon={Armchair} tone={TIER_TONE[seatTier(vehicle.seatsTaken)]} />
             <View style={styles.grow}>
-              <Text style={[typography.labelLg, styles[TIER_TONE[seatTier(vehicle.seatsTaken)]]]}>{t.seatsOpen(free)}</Text>
-              <Text style={typography.bodySm}>{t.onboard(vehicle.seatsTaken, VEHICLE_CAPACITY_SEATS)}</Text>
+              <Text style={[typography.labelLg, styles[TIER_TONE[seatTier(vehicle.seatsTaken)]]]}>
+                {strings.live.vehicle.seatLevel[seatTier(vehicle.seatsTaken)]}
+              </Text>
+              <Text style={typography.bodySm}>{t.seatsReported}</Text>
             </View>
           </View>
         </View>
@@ -182,6 +185,7 @@ function statusLabel(status: TrackStatus): string {
   const t = strings.live.tracking.status;
   if (status.kind === 'moving') return t.moving;
   if (status.kind === 'stopped') return t.stopped(status.minutes);
+  if (status.kind === 'traffic') return t.traffic(status.minutes);
   return status.temporary ? t.offRouteTemporary : t.offRoute;
 }
 

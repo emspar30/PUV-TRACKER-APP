@@ -5,6 +5,7 @@ import type { RelayBroadcast } from '@/shared/relay/broadcast';
 import { renewedWatch, startWatch, type RelayWatch } from '@/shared/relay/limits';
 import type { BatonRole } from '@/shared/relay/baton';
 import type { RelayQueue } from '@/shared/relay/queue';
+import type { SeatTier } from '@/shared/telemetry/occupancy';
 import type { WindowReason } from '@/shared/verification/verifyWindow';
 import { fieldLog } from './fieldLogStore';
 
@@ -37,6 +38,10 @@ type RelayState = {
   // first heartbeat answer, and for other relays
   baton: BatonRole | null;
   setBaton: (baton: BatonRole) => void;
+  // Owner, 2026-11-26: a newer seat status another rider gave as they got off; sent in place of the
+  // one picked at the start. null: the picked one
+  sharedSeat: SeatTier | null;
+  setSharedSeat: (tier: SeatTier) => void;
   watch: RelayWatch;
   queued: QueuedRelay | null;
   start: (session: RelayBroadcast) => void;
@@ -55,15 +60,17 @@ export const useRelayStore = create<RelayState>((set) => ({
   setVerification: (verification) => set((state) => (state.session ? { verification } : {})),
   baton: null,
   setBaton: (baton) => set((state) => (state.session ? { baton } : {})),
+  sharedSeat: null,
+  setSharedSeat: (sharedSeat) => set((state) => (state.session ? { sharedSeat } : {})),
   watch: startWatch(0),
   queued: null,
   start: (session) => {
     fieldLog('relay_start', undefined, `${session.routeCode} ${session.mode}`);
-    set({ session, watch: startWatch(session.startedMs), queued: null, verification: { status: 'pending', reasons: [] }, baton: null });
+    set({ session, watch: startWatch(session.startedMs), queued: null, verification: { status: 'pending', reasons: [] }, baton: null, sharedSeat: null });
   },
   stop: () => {
     if (useRelayStore.getState().session) fieldLog('relay_end');
-    set({ session: null, watch: startWatch(0), verification: null, baton: null });
+    set({ session: null, watch: startWatch(0), verification: null, baton: null, sharedSeat: null });
   },
   setWatch: (watch) => set({ watch }),
   renew: (nowMs) => set((state) => (state.session ? { watch: renewedWatch(state.watch, nowMs) } : {})),

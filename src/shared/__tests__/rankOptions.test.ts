@@ -53,8 +53,8 @@ describe('route alternatives', () => {
     ];
     const ranked = rankRouteOptions(options, vehicles, LINES, NOW);
     expect(ranked.map((option) => [option.itinerary.legs[1].routeCode, option.approaching, option.freeSeats])).toEqual([
-      ['T2', 1, 14],
-      ['T1', 1, 1],
+      ['T2', 1, 15],
+      ['T1', 1, 2],
     ]);
   });
 

@@ -5,9 +5,9 @@
 
 import { FEED_LIFETIME_MIN, FEED_PHRASES } from '../config';
 import type { FeedPost } from '../demo/feed';
+import { isSeatTier } from '../telemetry/occupancy';
 
 const MS_PER_MIN = 60_000;
-const SEAT_TIERS = ['green', 'amber', 'red'] as const;
 
 export type SavedFeed = { posts: FeedPost[]; savedMs: number | null };
 
@@ -22,7 +22,7 @@ export function isSavedPost(value: unknown): value is FeedPost {
     isText(post.id) &&
     isText(post.routeCode) &&
     (post.phrase === null || (FEED_PHRASES as readonly unknown[]).includes(post.phrase)) &&
-    (post.seatTier === null || (SEAT_TIERS as readonly unknown[]).includes(post.seatTier)) &&
+    (post.seatTier === null || isSeatTier(post.seatTier)) &&
     isTextOrNull(post.vehicleId) &&
     isTextOrNull(post.stopCode) &&
     typeof post.trusted === 'boolean' &&

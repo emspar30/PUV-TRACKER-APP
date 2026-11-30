@@ -101,7 +101,9 @@ export function useGpsBroadcast(session: RelayBroadcast | null, liveMapAccess: b
   }, [flush]);
 
   const vehicleId = session?.vehicleId ?? null;
-  const seatTier = session?.seatTier ?? null;
+  // Owner, 2026-11-26: a newer seat status from a rider who got off replaces the one picked
+  const sharedSeat = useRelayStore((store) => store.sharedSeat);
+  const seatTier = session ? (sharedSeat ?? session.seatTier) : null;
   const startedMs = session?.startedMs ?? null;
   // BT1: a Secondary sends no positions until it is promoted
   const backup = useRelayStore((store) => store.baton === 'secondary');

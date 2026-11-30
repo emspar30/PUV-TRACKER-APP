@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Chip, Hint, LineBadge, Logo, RoundButton, RouteChip, SkeletonCard, TopBar } from '@/components';
+import { Button, Chip, Hint, LineBadge, Logo, RoundButton, RouteChip, SkeletonCard, TopBar, ZoomPill } from '@/components';
 import { TILESET } from '@/data/map/tileset';
 import { MAP_POIS } from '@/data/seed/places';
 import { useRouteData } from '@/data/RouteDataProvider';
@@ -19,6 +19,7 @@ import { YouLayers } from '@/features/map/YouLayers';
 import { placeOf, useCommuterPosition } from '@/features/map/useCommuterPosition';
 import { useSkeleton } from '@/features/loading/useSkeleton';
 import { useLiveLocation } from '@/features/map/useLiveLocation';
+import { useMapZoom } from '@/features/map/useMapZoom';
 import { useOfflineTiles } from '@/features/map/useOfflineTiles';
 import { affordableRoutes, checkInCost } from '@/shared/backend/rules';
 import { checkInNearRoute, findCheckInSpot, type CheckInSpot, type Place } from '@/shared/checkin/geofence';
@@ -33,6 +34,7 @@ import {
   ENERGY_CHECKIN_ROUTE_COST,
   GPS_ACCURACY_GATE_CHECKIN_M,
   MAP_FOLLOW_ZOOM,
+  MAP_ZOOM_STEP,
   WALK_SPEED_M_PER_MIN,
   SKELETON_MIN_MS,
 } from '@/shared/config';
@@ -93,6 +95,7 @@ export default function CheckInScreen() {
     setFocus((current) => ({ key: (current?.key ?? 0) + 1, kind: 'center', center, zoom: MAP_FOLLOW_ZOOM }));
   // Keeps the GPS fix fresh while this tab is open, and runs "Locate me" (explainer first)
   const location = useLiveLocation(centerOn);
+  const zoom = useMapZoom(setFocus);
 
   const routeCodes = useMemo(() => routeCodesOf(lines), [lines]);
   // B3: null shows every route's stations; a route code shows only that route's
@@ -537,7 +540,11 @@ export default function CheckInScreen() {
           focus={focus}
           bottomInset={cardHeight + tabBar.above}
           topInset={insets.top + spacing.sm + topHeight}
-          onUserMove={location.stopFollowing}
+          onUserMove={() => {
+            zoom.onUserMove();
+            location.stopFollowing();
+          }}
+          onViewChange={zoom.onViewChange}
         >
           <RouteLines lines={shownLines} visible={ALL_DIRECTIONS} opacity={lineOpacity} />
           <StopDots
@@ -559,6 +566,12 @@ export default function CheckInScreen() {
 
       <View style={[styles.bottom, { bottom: tabBar.above }]} pointerEvents="box-none">
         <View style={styles.fab} pointerEvents="box-none">
+          <ZoomPill
+            zoomInLabel={strings.live.zoomIn}
+            zoomOutLabel={strings.live.zoomOut}
+            onZoomIn={() => zoom.zoomBy(MAP_ZOOM_STEP)}
+            onZoomOut={() => zoom.zoomBy(-MAP_ZOOM_STEP)}
+          />
           <RoundButton
             icon={LocateFixed}
             label={location.following ? strings.location.following : strings.location.locateMe}
@@ -625,8 +638,11 @@ const useStyles = makeStyles(({ colors }) => ({
     right: spacing.md,
     gap: spacing.sm,
   },
+  // Owner, 2026-11-26: + and - above Locate, as on the Map
   fab: {
     alignSelf: 'flex-end',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
   },
   card: {
     padding: spacing.md,

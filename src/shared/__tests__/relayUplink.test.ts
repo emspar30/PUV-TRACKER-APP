@@ -42,7 +42,7 @@ const packet = (overrides: Partial<TelemetryPacket> = {}): TelemetryPacket => ({
   lon: 125.5414,
   speed: 18,
   heading: 90,
-  seats: 9,
+  seats: 10,
   ts: T0 / 1000,
   ...overrides,
 });

@@ -210,7 +210,7 @@ live('S4 backend, live project', () => {
         ['missing field', JSON.stringify({ ...good, seats: undefined }), 400],
         ['text for a number', JSON.stringify({ ...good, lat: 'x' }), 400],
         ['latitude out of range', JSON.stringify({ ...good, lat: 95 }), 400],
-        ['seats above capacity', JSON.stringify({ ...good, seats: 17 }), 400],
+        ['seats above capacity', JSON.stringify({ ...good, seats: 18 }), 400],
         ['unknown field', JSON.stringify({ ...good, x: 1 }), 400],
         ['too old', JSON.stringify({ ...good, ts: good.ts - 300 }), 400],
         ['in the future', JSON.stringify({ ...good, ts: good.ts + 300 }), 400],

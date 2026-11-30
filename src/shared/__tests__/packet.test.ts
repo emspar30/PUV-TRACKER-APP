@@ -90,7 +90,7 @@ describe('packet encoding', () => {
       lon: -179.123456789,
       speed: 199.96,
       heading: 359.4,
-      seats: 16,
+      seats: 17,
       ts: NOW + 0.4,
     };
     const encoded = encodePacket(worst);
