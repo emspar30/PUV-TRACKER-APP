@@ -19,7 +19,7 @@ import { beaconOptions, describeBeacon, useBeaconStatus } from '../features/beac
 import type { Tone } from '../features/heatmap/describe';
 import { drainAndApply, ensureInboxConfigured } from '../features/heatmap/inbox';
 import { requestSmsPermission } from '../features/heatmap/smsPermission';
-import { clearSetup } from '../features/setup/clearSetup';
+import { leaveThisPhone } from '../features/setup/deviceCheck';
 import { useDriverStore } from '../state/driverStore';
 import { useHeatmapStore } from '../state/heatmapStore';
 import { isBeaconAvailable, startAdvertising, stopAdvertising } from '../../../modules/tunton-beacon';
@@ -89,9 +89,10 @@ export default function DriverAdmin() {
   };
 
   // Clears the setup and starts registration over (PRD 9.5), from the beginning: an old registration's
-  // progress or install token must not be picked up again
+  // progress or install token must not be picked up again. 2026-12-01: the server is told too, so the
+  // old phone leaves the admin's list (now, or at the next check when offline)
   const setUpAgain = async () => {
-    await clearSetup();
+    await leaveThisPhone();
     router.replace('/register');
   };
 

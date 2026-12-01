@@ -14,6 +14,7 @@ import {
   GATEWAY_PULL_MAX,
   GATEWAY_PULL_S,
   SMS_CLAIM_LEASE_S,
+  SMS_NOTICE_RETRY_S,
   SMS_SEND_MAX_ATTEMPTS,
   WORKER_BODY_MAX_BYTES,
 } from '../../../src/shared/config';
@@ -81,7 +82,7 @@ export async function handleRequest(request: WorkerRequest, deps: WorkerDeps): P
 async function pull(gatewayId: string, body: Record<string, unknown>, deps: WorkerDeps): Promise<WorkerResponse> {
   const asked = typeof body.max === 'number' && Number.isInteger(body.max) ? body.max : GATEWAY_PULL_MAX;
   const max = Math.min(GATEWAY_PULL_MAX, Math.max(1, asked));
-  const claimed = await deps.claim(gatewayId, max, SMS_CLAIM_LEASE_S, SMS_SEND_MAX_ATTEMPTS);
+  const claimed = await deps.claim(gatewayId, max, SMS_CLAIM_LEASE_S, SMS_SEND_MAX_ATTEMPTS, SMS_NOTICE_RETRY_S);
   return json(200, {
     messages: claimed.map((message) =>
       message.encoding === 'data' && message.bodyB64
@@ -95,7 +96,7 @@ async function result(gatewayId: string, body: Record<string, unknown>, deps: Wo
   const { id, status, errorCode } = body;
   if (typeof id !== 'number' || !Number.isInteger(id) || !OUTCOMES.includes(status as SendOutcome)) return json(400, { error: 'bad_request' });
   const error = errorCode === undefined || errorCode === null ? null : String(errorCode).slice(0, ERROR_TEXT_MAX);
-  const changed = await deps.result(id, gatewayId, status as SendOutcome, error, SMS_SEND_MAX_ATTEMPTS);
+  const changed = await deps.result(id, gatewayId, status as SendOutcome, error, SMS_SEND_MAX_ATTEMPTS, SMS_NOTICE_RETRY_S);
   return changed ? { status: 204, body: null } : json(409, { error: 'not_applicable' });
 }
 

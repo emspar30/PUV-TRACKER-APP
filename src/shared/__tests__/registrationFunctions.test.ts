@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  handleDevice,
   handleDriverRegistration,
   handleRegister,
   handleSetup,
@@ -32,6 +33,8 @@ const SETUP: CollectedSetup = {
   admin_pin_salt: '4'.repeat(32),
 };
 
+const RETIRED_TEXT = 'HM2|RETIRED|DRV-0030|0A1B2C3D';
+
 type Fake = RegistrationDeps & { started: CheckStartArgs[]; submitted: SubmitArgs[] };
 
 function fake(overrides: Partial<RegistrationDeps> = {}): Fake {
@@ -55,6 +58,8 @@ function fake(overrides: Partial<RegistrationDeps> = {}): Fake {
     status: async (hash) => (hash === TOKEN_HASH ? { status: 'pending', reason: null } : null),
     hasGatewayNumber: async () => true,
     collect: async () => SETUP,
+    retireNotice: async (device) => (device === 'DRV-0030' ? RETIRED_TEXT : null),
+    leave: async (device, mac) => (device === 'DRV-0011' ? (mac === 'ABCD1234' ? 'left' : 'bad_signature') : device === 'DRV-0030' ? 'gone' : 'unknown'),
     ...overrides,
   };
 }
@@ -221,5 +226,32 @@ describe('driver-registration (the one Edge Function)', () => {
     expect((await handleDriverRegistration(post({ action: 'start', phone: '09171234567' }), fake())).body.ok).toBe(true);
     expect((await handleDriverRegistration(post({ action: 'nothing' }), fake())).body.error).toBe('unknown_action');
     expect((await handleDriverRegistration({ method: 'PUT', body: '{}' }, fake())).status).toBe(405);
+  });
+});
+
+describe('a set-up phone (2026-12-01)', () => {
+  it('hands a retired phone its signed retire text, and an active phone nothing', async () => {
+    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0030' }), fake())).body).toEqual({ ok: true, notice: RETIRED_TEXT });
+    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0011' }), fake())).body).toEqual({ ok: true, notice: null });
+  });
+
+  it('never passes on something that is not a retire text', async () => {
+    const odd = fake({ retireNotice: async () => 'HM2|R4|anything' });
+    expect((await handleDevice(post({ action: 'device', device: 'DRV-0030' }), odd)).body).toEqual({ ok: true, notice: null });
+  });
+
+  it('refuses a malformed device id or signature before the database', async () => {
+    let asked = false;
+    const watch = fake({ retireNotice: async () => ((asked = true), null), leave: async () => ((asked = true), 'left') });
+    expect(await handleDevice(post({ action: 'device', device: 'drv-30' }), watch)).toEqual({ status: 400, body: { ok: false, error: 'invalid_device' } });
+    expect(await handleDevice(post({ action: 'leave', device: 'DRV-0011', mac: 'abcd1234' }), watch)).toEqual({ status: 400, body: { ok: false, error: 'invalid_signature' } });
+    expect(asked).toBe(false);
+  });
+
+  it('leave: left, gone, a wrong signature or an unknown phone', async () => {
+    expect((await handleDriverRegistration(post({ action: 'leave', device: 'DRV-0011', mac: 'ABCD1234' }), fake())).body).toEqual({ ok: true, result: 'left' });
+    expect((await handleDriverRegistration(post({ action: 'leave', device: 'DRV-0030', mac: 'ABCD1234' }), fake())).body).toEqual({ ok: true, result: 'gone' });
+    expect(await handleDriverRegistration(post({ action: 'leave', device: 'DRV-0011', mac: '00000000' }), fake())).toEqual({ status: 403, body: { ok: false, error: 'bad_signature' } });
+    expect(await handleDriverRegistration(post({ action: 'leave', device: 'DRV-0099', mac: 'ABCD1234' }), fake())).toEqual({ status: 404, body: { ok: false, error: 'unknown' } });
   });
 });

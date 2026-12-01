@@ -82,6 +82,8 @@ const deps: RegistrationDeps = {
     const rows = await rpc<CollectedSetup[]>('registration_collect', { token_hash: tokenHash, setup_ttl_days: ttlDays });
     return rows[0] ?? null;
   },
+  retireNotice: (device) => rpc<string | null>('driver_retire_notice', { device }),
+  leave: (device, mac) => rpc<string>('driver_leave', { device, mac }),
 };
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };

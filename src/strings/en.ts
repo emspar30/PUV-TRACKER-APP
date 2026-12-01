@@ -1677,6 +1677,12 @@ export const en = {
     retiredTitle: 'This phone was removed from Tunton.',
     retiredBody: 'An admin retired it, so the beacon and the waiting counts have stopped. To drive with Tunton again, register this phone again.',
     registerAgain: 'Register again',
+    // Owner, 2026-12-01: the driver removes this phone from Tunton
+    leave: 'Leave Tunton',
+    leaveTitle: 'Leave Tunton?',
+    leaveBody: 'The beacon stops and this phone is removed from Tunton. To drive with Tunton again, register again and wait for an admin to approve it.',
+    leaveConfirm: 'Leave',
+    leaveCancel: 'Stay',
     beaconError: {
       not_provisioned: 'Not set up',
       no_permission: 'Nearby devices permission is off',

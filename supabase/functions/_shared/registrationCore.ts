@@ -9,6 +9,10 @@
 //                                                       a pending registration, and its install token
 //   setup        status  { token }                       pending, approved, rejected (reason), ...
 //                collect { token }                       the setup, once (the QR's payload)
+//   set-up phone device  { device }                      the phone's signed retire text, or null while
+//                                                        it is active (2026-12-01; the phone checks it)
+//                leave   { device, mac }                 the driver leaves Tunton: left, gone, or
+//                                                        bad_signature (mac: HM2|LEAVE|<device id>)
 // The install token is made here at submission and returned once, to the submitting phone only (the
 // app has no secure random source of its own); the server keeps only its SHA-256. The database functions
 // (20261027000000_driver_registration.sql) enforce the limits; a refusal comes back as its reason.
@@ -43,6 +47,7 @@ const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const HTTP_METHOD_NOT_ALLOWED = 405;
+const HTTP_FORBIDDEN = 403;
 const HTTP_CONFLICT = 409;
 const HTTP_TOO_LARGE = 413;
 const HTTP_TOO_MANY = 429;
@@ -128,6 +133,10 @@ export type RegistrationDeps = {
   hasGatewayNumber(): Promise<boolean>;
   // null when the approval had expired
   collect(tokenHash: string, ttlDays: number): Promise<CollectedSetup | null>;
+  // 2026-12-01: a retired phone's signed retire text; null when it is active or unknown
+  retireNotice(deviceId: string): Promise<string | null>;
+  // 2026-12-01: the driver leaves; the database checks the signature (left, gone, bad_signature, unknown)
+  leave(deviceId: string, mac: string): Promise<string>;
 };
 
 export type RegistrationRequest = { method: string; body: string };
@@ -300,9 +309,37 @@ export async function handleSetup(request: RegistrationRequest, deps: Registrati
   return ok({ setup: setupPayload(result, deps.nowMs()) });
 }
 
-// --- The one Edge Function: the setup actions go to handleSetup, every other to handleRegister
+// --- A set-up phone (2026-12-01): is it still active, and leaving Tunton
+
+const DEVICE_ID_RE = /^DRV-[0-9]{4}$/;
+const MAC_RE = /^[0-9A-F]{8}$/;
+const RETIRED_RE = /^HM2\|RETIRED\|[A-Z0-9-]{1,24}\|[0-9A-F]{8}$/;
+
+export async function handleDevice(request: RegistrationRequest, deps: RegistrationDeps): Promise<RegistrationResponse> {
+  const body = readBody(request);
+  if (isResponse(body)) return body;
+  const device = text(body.device);
+  if (!DEVICE_ID_RE.test(device)) return refused(HTTP_BAD_REQUEST, 'invalid_device');
+
+  if (body.action === 'device') {
+    const notice = await deps.retireNotice(device);
+    return ok({ notice: notice && RETIRED_RE.test(notice) ? notice : null });
+  }
+  if (body.action !== 'leave') return refused(HTTP_BAD_REQUEST, 'unknown_action');
+  const mac = text(body.mac);
+  if (!MAC_RE.test(mac)) return refused(HTTP_BAD_REQUEST, 'invalid_signature');
+  const result = await deps.leave(device, mac);
+  if (result === 'left' || result === 'gone') return ok({ result });
+  if (result === 'bad_signature') return refused(HTTP_FORBIDDEN, 'bad_signature');
+  return refused(HTTP_NOT_FOUND, 'unknown');
+}
+
+// --- The one Edge Function: the setup actions go to handleSetup, a set-up phone's to handleDevice,
+// every other to handleRegister
 export async function handleDriverRegistration(request: RegistrationRequest, deps: RegistrationDeps): Promise<RegistrationResponse> {
   const body = readBody(request);
   if (isResponse(body)) return body;
-  return body.action === 'status' || body.action === 'collect' ? handleSetup(request, deps) : handleRegister(request, deps);
+  if (body.action === 'status' || body.action === 'collect') return handleSetup(request, deps);
+  if (body.action === 'device' || body.action === 'leave') return handleDevice(request, deps);
+  return handleRegister(request, deps);
 }

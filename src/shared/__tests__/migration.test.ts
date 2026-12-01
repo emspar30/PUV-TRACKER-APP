@@ -24,6 +24,8 @@ const LTFRB_REGISTRATION = '20261119000000_ltfrb_selfie_registration.sql';
 const ABANG = '20261122000000_abang_shared_plate.sql';
 // 2026-11-23 (owner): a plain Approve or Reject (console_decide still clears a rejected driver's name)
 const PLAIN_DECISION = '20261123000003_plain_registration_decision.sql';
+// 2026-12-01: retire texts retried, the retire text kept for the online check, and a driver leaving
+const RETIRE_REACH = '20261201000000_driver_retire_reach.sql';
 const DRIVER_SIDE_FILES = FILES.filter(
   (name) =>
     name.startsWith('20261013') ||
@@ -32,7 +34,8 @@ const DRIVER_SIDE_FILES = FILES.filter(
     name === RETIRE_NOTICE_DATA ||
     name === LTFRB_REGISTRATION ||
     name === ABANG ||
-    name === PLAIN_DECISION,
+    name === PLAIN_DECISION ||
+    name === RETIRE_REACH,
 );
 // The one drop in the migrations: abang replaces the one-phone-per-vehicle index (a rule, not data)
 const ALLOWED_DROP = 'drop index if exists public.driver_devices_one_active_per_vehicle';

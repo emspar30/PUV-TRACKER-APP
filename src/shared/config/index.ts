@@ -873,6 +873,10 @@ export const SMS_OUTBOX_TTL_MIN = 10;
 // The gateway has this long to report a message it took, before it goes back to the queue
 export const SMS_CLAIM_LEASE_S = 120;
 export const SMS_SEND_MAX_ATTEMPTS = 3;
+// 2026-12-01 (owner): a notice ("approved", "retired") that fails is not given up after
+// SMS_SEND_MAX_ATTEMPTS; it is tried again this long after each failure, until it expires
+// (REGISTRATION_NOTICE_TTL_MIN). Migration 20261201000000_driver_retire_reach.sql.
+export const SMS_NOTICE_RETRY_S = 300;
 // The gateway's HTTP API: request bodies above this are refused; at most GATEWAY_PULL_MAX messages
 // per pull; the gateway pulls every GATEWAY_PULL_S and sends a heartbeat every GATEWAY_HEARTBEAT_S
 export const WORKER_BODY_MAX_BYTES = 4096;
@@ -962,4 +966,7 @@ export const ADMIN_IDLE_CHECK_S = 30;
 // so a lost phone does not lock the console). Supabase allows up to 10.
 export const ADMIN_MAX_AUTHENTICATORS = 3;
 export const REGISTRATION_NOTICE_TTL_MIN = 1440;
+// 2026-12-01 (owner): with internet, the driver app asks the server this often (and when it opens)
+// whether an admin retired the phone, in case the retire text never arrived
+export const DRIVER_STATUS_CHECK_MIN = 30;
 export const REGISTRATION_REASON_MAX_CHARS = 200;

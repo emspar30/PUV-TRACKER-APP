@@ -136,6 +136,14 @@ export function signRetiredNotice(deviceId: string, key: string): string {
   return `${signedPart}|${computeMac(signedPart, key)}`;
 }
 
+// The driver leaves Tunton (owner, 2026-12-01): the phone signs HM2|LEAVE|<device id> with its key and
+// sends the signature to the driver-registration Edge Function; the database (driver_leave in
+// 20261201000000_driver_retire_reach.sql) checks it and retires the phone. Only the signature is sent.
+export function leaveMac(deviceId: string, key: string): string {
+  if (!DEVICE_ID_RE.test(deviceId)) throw new RangeError(`invalid device id: ${deviceId}`);
+  return computeMac(`${PREFIX}|LEAVE|${deviceId}`, key);
+}
+
 // The device id and signature of a well-formed retire notice (signed or not), or null
 export function parseRetiredNotice(sms: string): { deviceId: string; mac: string } | null {
   const match = RETIRED_RE.exec(sms.trim());

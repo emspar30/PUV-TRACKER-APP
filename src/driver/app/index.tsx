@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { Ban, Clock, MessageSquareOff, RotateCcw, Smartphone, TriangleAlert } from 'lucide-react-native';
+import { Ban, Clock, LogOut, MessageSquareOff, RotateCcw, Smartphone, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import { HeatmapList } from '../features/heatmap/HeatmapList';
 import { HeatmapMap } from '../features/heatmap/HeatmapMap';
 import { driverRoute } from '../features/heatmap/routeStops';
 import { clearSetup } from '../features/setup/clearSetup';
+import { leaveThisPhone } from '../features/setup/deviceCheck';
 import { useHeatmapInbox } from '../features/heatmap/useHeatmapInbox';
 import { StatusStrip } from '../features/status/StatusStrip';
 import { useDriverStore } from '../state/driverStore';
@@ -51,6 +52,27 @@ const TICK_MS = 30_000;
 async function registerAgain(): Promise<void> {
   await clearSetup();
   router.replace('/register');
+}
+
+// Owner, 2026-12-01: the driver leaves Tunton, after a confirm. The beacon stops and the setup is
+// cleared at once; the server retires the phone now, or when the phone next has internet.
+function confirmLeave(): void {
+  showDialog({
+    tone: 'danger',
+    icon: LogOut,
+    title: strings.driver.leaveTitle,
+    body: strings.driver.leaveBody,
+    actions: [
+      {
+        label: strings.driver.leaveConfirm,
+        variant: 'danger',
+        onPress: () => {
+          void leaveThisPhone().then(() => router.replace('/register'));
+        },
+      },
+      { label: strings.driver.leaveCancel, variant: 'secondary' },
+    ],
+  });
 }
 
 function useNow(): number {
@@ -164,7 +186,11 @@ export default function DriverHome() {
             <Notice tone="danger" icon={Ban} title={strings.driver.retiredTitle} body={strings.driver.retiredBody}>
               <Button label={strings.driver.registerAgain} leadingIcon={RotateCcw} onPress={() => void registerAgain()} />
             </Notice>
-          ) : null}
+          ) : (
+            <View style={styles.leave}>
+              <Button label={strings.driver.leave} leadingIcon={LogOut} variant="text" onPress={confirmLeave} />
+            </View>
+          )}
           {lostSecrets ? <Notice tone="warning" icon={Smartphone} title={strings.driver.resetNeeded} body={strings.driver.askAdmin} strongBody /> : null}
           {smsOff ? <Notice tone="warning" icon={MessageSquareOff} title={strings.driver.smsMissing} body={strings.driver.askAdmin} strongBody /> : null}
           {/* Owner, 2026-10-18: no clock pill in the strip; the warning still shows when the clock is off
@@ -264,6 +290,10 @@ const useStyles = makeStyles(({ colors, elevation }) => ({
   },
   routeName: {
     textAlign: 'right',
+  },
+  // Small and out of the way: the home is for glancing (PRD 9.4)
+  leave: {
+    alignSelf: 'flex-end',
   },
   listHeader: {
     flexDirection: 'row',

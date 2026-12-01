@@ -40,8 +40,9 @@ export type WorkerDeps = {
   nextSeq(deviceId: string, n: number): Promise<number>;
   // Queues a route's messages and records what the route was sent, in one transaction
   enqueue(routeId: string, counts: Record<string, number>, messages: QueuedMessage[], ttlMin: number): Promise<number>;
-  claim(gatewayId: string, max: number, leaseS: number, maxAttempts: number): Promise<ClaimedMessage[]>;
-  result(messageId: number, gatewayId: string, outcome: SendOutcome, errorText: string | null, maxAttempts: number): Promise<boolean>;
+  // noticeRetryS: a failed notice is queued again after this (2026-12-01); heatmap rows keep maxAttempts
+  claim(gatewayId: string, max: number, leaseS: number, maxAttempts: number, noticeRetryS: number): Promise<ClaimedMessage[]>;
+  result(messageId: number, gatewayId: string, outcome: SendOutcome, errorText: string | null, maxAttempts: number, noticeRetryS: number): Promise<boolean>;
   // The active gateway whose token has this SHA-256, or null
   gatewayAuth(tokenHash: string): Promise<string | null>;
   heartbeat(gatewayId: string, status: Record<string, unknown>): Promise<boolean>;

@@ -61,3 +61,10 @@ export async function collectSetup(token: string): Promise<ApiResult<{ setup: Dr
     return { ok: false, error: 'server_error' };
   }
 }
+
+// 2026-12-01 (owner): the signed retire text of this phone when an admin retired it, else null. The
+// phone checks the signature with its own key before believing it (src/shared/driver/leave.ts).
+export const deviceStatus = (deviceId: string) => callRegistration<{ notice: string | null }>({ action: 'device', device: deviceId });
+
+// 2026-12-01 (owner): the driver leaves Tunton; mac is leaveMac(deviceId, key). left or gone (already retired)
+export const leaveTunton = (deviceId: string, mac: string) => callRegistration<{ result: 'left' | 'gone' }>({ action: 'leave', device: deviceId, mac });

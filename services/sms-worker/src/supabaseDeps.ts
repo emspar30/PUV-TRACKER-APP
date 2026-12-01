@@ -90,17 +90,17 @@ export function supabaseDeps(url: string, serviceRoleKey: string, log = consoleL
       return value<number>(await db.rpc('worker_enqueue', { route: routeId, counts, messages: payload, ttl_min: ttlMin }), 'enqueue');
     },
 
-    async claim(gatewayId, max, leaseS, maxAttempts): Promise<ClaimedMessage[]> {
+    async claim(gatewayId, max, leaseS, maxAttempts, noticeRetryS): Promise<ClaimedMessage[]> {
       const data = rows<{ id: number; to_e164: string; encoding: 'data' | 'text'; body_text: string; body_b64: string | null }>(
-        await db.rpc('worker_claim', { gateway: gatewayId, max_rows: max, lease_s: leaseS, max_attempts: maxAttempts }),
+        await db.rpc('worker_claim', { gateway: gatewayId, max_rows: max, lease_s: leaseS, max_attempts: maxAttempts, notice_retry_s: noticeRetryS }),
         'claim',
       );
       return data.map((row) => ({ id: Number(row.id), toE164: row.to_e164, encoding: row.encoding, bodyText: row.body_text, bodyB64: row.body_b64 }));
     },
 
-    async result(messageId, gatewayId, outcome, errorText, maxAttempts) {
+    async result(messageId, gatewayId, outcome, errorText, maxAttempts, noticeRetryS) {
       return value<boolean>(
-        await db.rpc('worker_result', { message_id: messageId, gateway: gatewayId, result: outcome, error_text: errorText, max_attempts: maxAttempts }),
+        await db.rpc('worker_result', { message_id: messageId, gateway: gatewayId, result: outcome, error_text: errorText, max_attempts: maxAttempts, notice_retry_s: noticeRetryS }),
         'result',
       );
     },
