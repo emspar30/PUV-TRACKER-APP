@@ -484,6 +484,38 @@ textarea:focus-visible {
   outline-offset: 0;
 }
 
+/* 2026-12-01: new password and its confirmation, green when they match and red when not */
+input.match,
+input.match:focus-visible {
+  border-color: var(--success);
+}
+
+input.match:focus-visible {
+  outline-color: var(--successContainer);
+}
+
+input.mismatch,
+input.mismatch:focus-visible {
+  border-color: var(--danger);
+}
+
+input.mismatch:focus-visible {
+  outline-color: var(--dangerContainer);
+}
+
+.field-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+.field-note.match {
+  color: var(--success);
+}
+
+.field-note.mismatch {
+  color: var(--danger);
+}
+
 .with-button {
   position: relative;
 }
@@ -1004,15 +1036,21 @@ textarea:focus-visible {
   padding-left: 34px;
 }
 
+/* 2026-12-01: our own chevron, set in from the edge (the browser's arrow sat against the border) */
 select {
   height: 38px;
-  padding: 0 32px 0 12px;
+  padding: 0 40px 0 12px;
   border: 1px solid var(--control);
   border-radius: 8px;
-  background: var(--card);
+  background-color: var(--card);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
   color: var(--textPrimary);
   font: inherit;
   cursor: pointer;
+  appearance: none;
 }
 
 select:focus-visible {

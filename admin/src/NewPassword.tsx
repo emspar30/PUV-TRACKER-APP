@@ -18,6 +18,9 @@ export function NewPassword({ client, onDone }: { client: SupabaseClient; onDone
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 2026-12-01: both boxes turn green when the confirmation matches and red when it does not, once
+  // something is typed in the confirmation
+  const match = confirm.length === 0 ? null : confirm === password ? 'match' : 'mismatch';
 
   async function save() {
     if (password.length < PASSWORD_MIN_LENGTH) return setError(t.tooShort(PASSWORD_MIN_LENGTH));
@@ -64,6 +67,7 @@ export function NewPassword({ client, onDone }: { client: SupabaseClient; onDone
             <SecretInput
               id="new-password"
               autoComplete="new-password"
+              className={match ?? undefined}
               required
               minLength={PASSWORD_MIN_LENGTH}
               value={password}
@@ -77,12 +81,20 @@ export function NewPassword({ client, onDone }: { client: SupabaseClient; onDone
             <SecretInput
               id="confirm-password"
               autoComplete="new-password"
+              className={match ?? undefined}
+              aria-invalid={match === 'mismatch'}
+              aria-describedby={match ? 'confirm-note' : undefined}
               required
               value={confirm}
               showLabel={text.signIn.showPassword}
               hideLabel={text.signIn.hidePassword}
               onChange={(event) => setConfirm(event.target.value)}
             />
+            {match && (
+              <p id="confirm-note" className={`field-note ${match}`} aria-live="polite">
+                {match === 'match' ? t.matches : t.mismatch}
+              </p>
+            )}
           </div>
           <button type="submit" className="button primary block" disabled={busy}>
             {busy ? t.busy : t.submit}

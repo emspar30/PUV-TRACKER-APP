@@ -2022,6 +2022,7 @@ export const en = {
       busy: 'Saving…',
       tooShort: (min: number) => `Use at least ${min} characters.`,
       mismatch: 'The passwords do not match.',
+      matches: 'The passwords match.',
       samePassword: 'That is the current password. Choose a new one.',
       weak: (min: number) => `That password is too weak. Use at least ${min} characters with letters and numbers.`,
     },
