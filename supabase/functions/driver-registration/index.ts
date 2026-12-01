@@ -83,6 +83,11 @@ const deps: RegistrationDeps = {
     return rows[0] ?? null;
   },
   retireNotice: (device) => rpc<string | null>('driver_retire_notice', { device }),
+  gatewayNumbers: async () => {
+    const { data, error } = await admin.from('gateways').select('phone_e164').eq('active', true).not('phone_e164', 'is', null).order('gateway_id');
+    if (error) throw new Error(error.message);
+    return data.map((row) => row.phone_e164 as string);
+  },
   leave: (device, mac) => rpc<string>('driver_leave', { device, mac }),
 };
 

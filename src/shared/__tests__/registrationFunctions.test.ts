@@ -59,6 +59,7 @@ function fake(overrides: Partial<RegistrationDeps> = {}): Fake {
     hasGatewayNumber: async () => true,
     collect: async () => SETUP,
     retireNotice: async (device) => (device === 'DRV-0030' ? RETIRED_TEXT : null),
+    gatewayNumbers: async () => ['+639951234567'],
     leave: async (device, mac) => (device === 'DRV-0011' ? (mac === 'ABCD1234' ? 'left' : 'bad_signature') : device === 'DRV-0030' ? 'gone' : 'unknown'),
     ...overrides,
   };
@@ -231,13 +232,18 @@ describe('driver-registration (the one Edge Function)', () => {
 
 describe('a set-up phone (2026-12-01)', () => {
   it('hands a retired phone its signed retire text, and an active phone nothing', async () => {
-    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0030' }), fake())).body).toEqual({ ok: true, notice: RETIRED_TEXT });
-    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0011' }), fake())).body).toEqual({ ok: true, notice: null });
+    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0030' }), fake())).body).toEqual({ ok: true, notice: RETIRED_TEXT, gatewayNumbers: ['+639951234567'] });
+    expect((await handleDriverRegistration(post({ action: 'device', device: 'DRV-0011' }), fake())).body).toEqual({ ok: true, notice: null, gatewayNumbers: ['+639951234567'] });
+  });
+
+  it('lists the numbers of the active gateways in E.164, dropping anything that is not a mobile number', async () => {
+    const two = fake({ gatewayNumbers: async () => ['09951234567', '+639171234567', 'not a number'] });
+    expect((await handleDevice(post({ action: 'device', device: 'DRV-0011' }), two)).body.gatewayNumbers).toEqual(['+639951234567', '+639171234567']);
   });
 
   it('never passes on something that is not a retire text', async () => {
     const odd = fake({ retireNotice: async () => 'HM2|R4|anything' });
-    expect((await handleDevice(post({ action: 'device', device: 'DRV-0030' }), odd)).body).toEqual({ ok: true, notice: null });
+    expect((await handleDevice(post({ action: 'device', device: 'DRV-0030' }), odd)).body.notice).toBeNull();
   });
 
   it('refuses a malformed device id or signature before the database', async () => {

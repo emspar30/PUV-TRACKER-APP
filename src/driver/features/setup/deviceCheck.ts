@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { DRIVER_STATUS_CHECK_MIN } from '@/shared/config';
+import { refreshedGatewayNumbers } from '@/shared/driver/gatewayNumbers';
 import { afterLeaveAnswer, retiredByServer } from '@/shared/driver/leave';
 import { leaveMac } from '@/shared/sms/protocol';
 
@@ -19,16 +20,22 @@ const MS_PER_MIN = 60_000;
 let running: Promise<void> | null = null;
 
 // Asks the server whether this phone was retired; a retire text signed with this phone's key turns
-// it off exactly as the SMS does (shared/driver/inbox.ts, features/heatmap/inbox.ts)
+// it off exactly as the SMS does (shared/driver/inbox.ts, features/heatmap/inbox.ts). 2026-12-01:
+// it also takes the gateway numbers the server lists, so a new gateway SIM needs no new setup.
 async function checkRetired(): Promise<void> {
   const { setup, retiredAtMs } = useDriverStore.getState();
   if (!setup || retiredAtMs !== null || !isBeaconAvailable()) return;
   const key = await getSmsKey();
   if (!key) return;
   const answer = await deviceStatus(setup.deviceId);
-  if (!answer.ok || !retiredByServer(answer.notice, setup.deviceId, key)) return;
-  useDriverStore.getState().setRetired(Date.now());
-  await stopAdvertising().catch(() => undefined);
+  if (!answer.ok) return;
+  if (retiredByServer(answer.notice, setup.deviceId, key)) {
+    useDriverStore.getState().setRetired(Date.now());
+    await stopAdvertising().catch(() => undefined);
+    return;
+  }
+  const numbers = refreshedGatewayNumbers(setup.gatewayNumbers, answer.gatewayNumbers);
+  if (numbers) useDriverStore.getState().setGatewayNumbers(numbers);
 }
 
 // Sends a leave request kept from an earlier offline leave

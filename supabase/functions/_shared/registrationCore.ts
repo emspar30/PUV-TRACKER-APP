@@ -10,7 +10,9 @@
 //   setup        status  { token }                       pending, approved, rejected (reason), ...
 //                collect { token }                       the setup, once (the QR's payload)
 //   set-up phone device  { device }                      the phone's signed retire text, or null while
-//                                                        it is active (2026-12-01; the phone checks it)
+//                                                        it is active (2026-12-01; the phone checks it),
+//                                                        and the active gateways' numbers (the phone
+//                                                        takes them, so a new gateway SIM needs no new setup)
 //                leave   { device, mac }                 the driver leaves Tunton: left, gone, or
 //                                                        bad_signature (mac: HM2|LEAVE|<device id>)
 // The install token is made here at submission and returned once, to the submitting phone only (the
@@ -135,6 +137,8 @@ export type RegistrationDeps = {
   collect(tokenHash: string, ttlDays: number): Promise<CollectedSetup | null>;
   // 2026-12-01: a retired phone's signed retire text; null when it is active or unknown
   retireNotice(deviceId: string): Promise<string | null>;
+  // 2026-12-01: the numbers of the active gateways, in E.164
+  gatewayNumbers(): Promise<string[]>;
   // 2026-12-01: the driver leaves; the database checks the signature (left, gone, bad_signature, unknown)
   leave(deviceId: string, mac: string): Promise<string>;
 };
@@ -322,8 +326,9 @@ export async function handleDevice(request: RegistrationRequest, deps: Registrat
   if (!DEVICE_ID_RE.test(device)) return refused(HTTP_BAD_REQUEST, 'invalid_device');
 
   if (body.action === 'device') {
-    const notice = await deps.retireNotice(device);
-    return ok({ notice: notice && RETIRED_RE.test(notice) ? notice : null });
+    const [notice, numbers] = await Promise.all([deps.retireNotice(device), deps.gatewayNumbers()]);
+    const gatewayNumbers = numbers.map(normalizePhNumber).filter((n): n is string => n !== null);
+    return ok({ notice: notice && RETIRED_RE.test(notice) ? notice : null, gatewayNumbers });
   }
   if (body.action !== 'leave') return refused(HTTP_BAD_REQUEST, 'unknown_action');
   const mac = text(body.mac);

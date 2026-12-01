@@ -26,6 +26,8 @@ type DriverState = Stored & {
   setSetup: (setup: DriverSetup) => void;
   setBeaconEnabled: (on: boolean) => void;
   setRetired: (atMs: number) => void;
+  // 2026-12-01: the gateway numbers the server lists (shared/driver/gatewayNumbers.ts)
+  setGatewayNumbers: (numbers: string[]) => void;
   markRetiredDialogSeen: (retiredAtMs: number) => void;
   resetDriver: () => void;
 };
@@ -71,6 +73,7 @@ export const useDriverStore = create<DriverState>()(
       ...DEFAULTS,
       setSetup: (setup) => set({ setup }),
       setBeaconEnabled: (beaconEnabled) => set({ beaconEnabled }),
+      setGatewayNumbers: (numbers) => set((state) => (state.setup ? { setup: { ...state.setup, gatewayNumbers: [...numbers] } } : {})),
       // The first notice counts; a repeat does not move the time
       setRetired: (atMs) => set((state) => ({ retiredAtMs: state.retiredAtMs ?? atMs, beaconEnabled: false })),
       markRetiredDialogSeen: (retiredAtMs) => set({ retiredDialogSeenAtMs: retiredAtMs }),

@@ -973,4 +973,7 @@ export const REGISTRATION_NOTICE_TTL_MIN = 1440;
 // 2026-12-01 (owner): with internet, the driver app asks the server this often (and when it opens)
 // whether an admin retired the phone, in case the retire text never arrived
 export const DRIVER_STATUS_CHECK_MIN = 30;
+// 2026-12-01 (owner): the same check also takes the gateway numbers the server lists, at most this
+// many, so a new gateway SIM reaches the driver phones without registering them again
+export const DRIVER_GATEWAY_NUMBERS_MAX = 5;
 export const REGISTRATION_REASON_MAX_CHARS = 200;
