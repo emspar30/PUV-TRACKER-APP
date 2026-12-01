@@ -52,7 +52,7 @@ const HITBOX = { top: spacing.lg, right: spacing.lg, bottom: spacing.lg, left: s
 // way it is going reads at a glance. Its dark body with a white edge stands apart from the route
 // line. Behind it, a soft halo in the seat-tier colour; greyed while Stale; the plate beside it
 // ("DEMO 01" on simulated vehicles). Tapping one selects it; the selected one has a route-colour halo.
-// CF1: a vehicle silent for 90 s to 5 minutes moves along its line at its recent speed, fainter,
+// CF1: a vehicle silent for 60 s to 2 minutes moves along its line at its recent speed, fainter,
 // with "Estimated" after its plate; positions are worked out every second while one shows.
 // VS1's status marks (Stopped, Loading passengers, Heavy traffic) are no longer drawn on the marker
 // (Phase 2, owner 2026-11-22: the map icon is the position only); the vehicle card still names the

@@ -30,7 +30,7 @@ type VehicleCardProps = {
   // (Emjay, 2026-10-26)
   locationOff?: boolean;
   onTurnOnLocation?: () => void;
-  // CF1: drawn at an estimated position (silent 90 s to 5 minutes)
+  // CF1: drawn at an estimated position (silent 60 s to 2 minutes)
   estimated?: boolean;
   onClose: () => void;
 };

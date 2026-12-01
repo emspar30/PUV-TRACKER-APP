@@ -104,7 +104,7 @@ export function routeName(lines: readonly DirectedLine[], code: string): string 
   return line ? (line.name.split(',')[0] ?? line.name) : code;
 }
 
-// The counts by coverage state: Live under 90 s, Estimated (CF1) up to 5 minutes, then Stale; a
+// The counts by coverage state: Live under 60 s, Estimated (CF1) up to 2 minutes, then Stale; a
 // vehicle with No data or hidden for a moment (demo restart) is not counted
 export function routeStatus(vehicles: readonly VehicleSnapshot[], routeCode: string, nowMs: number): RouteStatus {
   const status: RouteStatus = { live: 0, estimated: 0, stale: 0, youngestAgeS: null };

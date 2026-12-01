@@ -1,4 +1,4 @@
-// CF1 Estimated markers (PRD 7.3 as amended 2026-10-17): a vehicle silent for 90 s to 5 minutes is
+// CF1 Estimated markers (PRD 7.3 as amended 2026-10-17): a vehicle silent for 60 s to 2 minutes is
 // drawn where it probably is, moved along its own line at its recent speed from its last fix (dead
 // reckoning). Display only: ETAs, alerts and arrival keep to the last real fix. Pure: no React
 // Native or Expo imports.

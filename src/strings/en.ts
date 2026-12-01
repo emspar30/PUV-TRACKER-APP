@@ -75,7 +75,7 @@ export const en = {
   format: { km, peso, meters },
 
   app: {
-    name: 'Tunton APP',
+    name: 'Tunton',
     tagline: 'Live multicabs and fares in Butuan',
   },
 
@@ -328,9 +328,9 @@ export const en = {
     sameVehicleBody: (hours: number) => `You can relay the same multicab once every ${hours} hours. Another multicab earns as usual.`,
     // D1: while Energy is hidden (tracking is free), the same line without the reward
     liveMapShares: 'Your multicab moves on the live map until your stop.',
-    // 2026-11-23: from 9 PM to 5 AM the switch is off and locked
-    liveMapNightOff: 'Night Mode (9 PM to 5 AM): relays go to Crowdsource, since the map shows no multicab at night.',
-    liveMapNightEarns: (amount: number) => `Night Mode (9 PM to 5 AM): relays go to Crowdsource and still earn +${amount.toFixed(1)} Energy.`,
+    // 2026-11-23: from 9:00 PM to 4:59 AM the switch is off and locked
+    liveMapNightOff: 'Night Mode (9:00 PM to 4:59 AM): relays go to Crowdsource, since the map shows no multicab at night.',
+    liveMapNightEarns: (amount: number) => `Night Mode (9:00 PM to 4:59 AM): relays go to Crowdsource and still earn +${amount.toFixed(1)} Energy.`,
     feedOnly: 'Off: your relay shows in Crowdsource until your stop. No location is sent.',
     liveMapTeamOnly: 'The live map is open to team accounts only for now. Your relay goes to Crowdsource.',
     unverified: 'Your relay is checked once the multicab moves; it shows as verified after.',
@@ -447,7 +447,7 @@ export const en = {
       nightHidden: 'Multicabs hidden',
       // 2026-11-23: replaces the "Where R4 has been" stop list
       nightNoteTitle: 'Night Mode',
-      nightNoteBody: 'From 9 PM to 5 AM the map shows no multicab. Riders on board post to Crowdsource instead.',
+      nightNoteBody: 'From 9:00 PM to 4:59 AM the map shows no multicab. Riders on board post to Crowdsource instead.',
       nightNoteAction: 'See Crowdsource',
       // Beside No data for a signed-in account not on the team list (live vehicles are team-only in v0)
       teamOnly: 'Team accounts only for now',
@@ -530,7 +530,7 @@ export const en = {
       reachTrackAnyway: 'Track anyway',
       // PRD 0.7 plug-in point 4: live reports while verification is off
       unverified: 'Prototype data, unverified',
-      // CF1: a vehicle silent 90 s to 5 minutes, drawn where it probably is (no ETA)
+      // CF1: a vehicle silent 60 s to 2 minutes, drawn where it probably is (no ETA)
       estimatedSuffix: ' · Estimated',
       estimated: 'Estimated position, moved at its last speed',
       demo: (age: string) => `Demo · ${age}`,
@@ -1309,7 +1309,7 @@ export const en = {
       ],
       night: [
         'Fewer multicabs run late at night, so leave earlier when you can.',
-        'From 9 PM to 5 AM Tunton is in Night Mode: the map shows no multicab, and riders on board post to Crowdsource instead.',
+        'From 9:00 PM to 4:59 AM Tunton is in Night Mode: the map shows no multicab, and riders on board post to Crowdsource instead.',
         'Wait at a lit stop with other people, sit near the driver, stay awake, and get off in a well-lit area.',
       ],
       etiquette: [
@@ -1379,7 +1379,7 @@ export const en = {
     unknownRoute: (code: string, routes: string) => `There is no ${code} here. The routes are ${routes}.`,
     statusLive: (code: string, count: number) => `${code} is running: ${count} live multicab${count === 1 ? '' : 's'} now.`,
     statusNoLive: (code: string) => `No live multicab on ${code} right now.`,
-    statusEstimated: (count: number) => `${count} more ${count === 1 ? 'was' : 'were'} seen in the last 5 minutes (Estimated).`,
+    statusEstimated: (count: number) => `${count} more ${count === 1 ? 'was' : 'were'} seen in the last 2 minutes (Estimated).`,
     statusStale: (count: number, age: string) => `${count} older position${count === 1 ? '' : 's'}, the newest ${age} ago (Stale).`,
     statusNoData: 'No data from riders on it at the moment.',
     statusNight: 'Night Mode: the map shows no multicab. See Crowdsource for reports from riders.',
@@ -1732,7 +1732,7 @@ export const en = {
       welcomeBody: 'Register this phone to your multicab. An admin checks your details, then the phone works without internet.',
       needTitle: 'You need',
       needInternet: 'Internet now (Wi-Fi or mobile data)',
-      needId: 'Your LTFRB document: Driver’s Academy ID or certificate',
+      needId: 'Your LTFRB document: the old Driver’s Academy ID or the Driver’s Academy certificate',
       needVehicle: 'Your multicab, to photograph its plate',
       start: 'Register this phone',
       // Permissions first, so nothing is left to allow after approval
@@ -1755,7 +1755,7 @@ export const en = {
       documentLabel: 'Your LTFRB document',
       documentPick: 'Pick your LTFRB document.',
       documents: {
-        academy_id: 'Driver’s Academy ID (old LTFRB ID)',
+        academy_id: 'Old Driver’s Academy ID (LTFRB)',
         academy_certificate: 'Driver’s Academy certificate (LTFRB)',
       },
       next: 'Next',
@@ -2231,7 +2231,8 @@ export const en = {
         all: 'No registrations yet.',
       },
       none: 'New registrations appear here by themselves.',
-      howToCheck: 'Approve when the selfie shows an LTFRB document of the chosen type with the typed name, and the plate number photo matches the typed plate.',
+      howToCheck:
+        'Approve when the selfie shows an LTFRB document of the chosen type with the typed name, the plate number photo matches the typed plate, and you found the name on the LTFRB list of drivers outside the console (nothing from the list is saved).',
       pinMissing: 'Set the admin PIN in Settings first. Approving stays off until then, because an approved phone cannot collect its setup without it.',
       idPhoto: 'Selfie with LTFRB document',
       vehiclePhoto: 'Plate number',
@@ -2258,7 +2259,7 @@ export const en = {
       nameLabel: 'Full name (as typed)',
       documentLabel: 'LTFRB document',
       documents: {
-        academy_id: 'Driver’s Academy ID (old LTFRB ID)',
+        academy_id: 'Old Driver’s Academy ID (LTFRB)',
         academy_certificate: 'Driver’s Academy certificate (LTFRB)',
       },
       noDetail: 'Not given (sent before the LTFRB form)',
@@ -2284,7 +2285,7 @@ export const en = {
       rejectNeeds: 'Reject needs at least one failed check.',
       // The reason the driver sees for each failed check; the admin may edit it before sending
       failReasons: {
-        document: 'The document is not a Driver’s Academy ID or certificate (LTFRB).',
+        document: 'The document is not the old Driver’s Academy ID or the Driver’s Academy certificate (LTFRB).',
         name: 'The name on the document does not match the name you typed, or it cannot be read.',
         list: 'Your name was not found on the LTFRB list of drivers.',
         face: 'Your face does not match the photo on the ID.',

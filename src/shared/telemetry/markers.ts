@@ -1,6 +1,6 @@
 // Map features for vehicle markers (AF3): one point per vehicle and a heading cone in front of it.
 // The cone is sized in screen pixels for the current zoom, so it looks the same at every zoom.
-// Vehicles with No data are not drawn. CF1: an Estimated vehicle (silent 90 s to 5 minutes) is drawn
+// Vehicles with No data are not drawn. CF1: an Estimated vehicle (silent 60 s to 2 minutes) is drawn
 // at its dead-reckoned position along its line and flagged ghost. Pure: no React Native or Expo imports.
 
 import type { Feature, FeatureCollection, Point, Polygon, Position } from 'geojson';
