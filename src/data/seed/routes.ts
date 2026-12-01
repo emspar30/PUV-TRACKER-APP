@@ -21,10 +21,10 @@ import { GENERATED_LINES, GENERATED_STATIONS } from './routes.generated';
 // 9: CA2-0 fill stops on long stretches with no stop (scripts/fill-stops.ts), 105 in all.
 export const ROUTE_DATA_VERSION = 10;
 
-// True while any route fact is a placeholder. The lines and stops are real (RR3), but the fares
-// are still the v1.0 values, so the "Sample data" notice stays.
-// TODO(placeholder): set to false when the official fare is confirmed.
-export const ROUTE_DATA_IS_PLACEHOLDER = true;
+// True while any route fact is a placeholder. The lines and stops are real (RR3), and the fares
+// follow the LTFRB PUJ fare guide effective September 28, 2026 (src/shared/__tests__/fareGuide.test.ts),
+// so the "Sample data" notice is off (owner, 2026-12-01).
+export const ROUTE_DATA_IS_PLACEHOLDER = false;
 
 export type SeedDirection = 'outbound' | 'return';
 
