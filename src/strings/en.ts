@@ -13,6 +13,9 @@ const km = (value: number) => `${value.toFixed(1)} km`;
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 1440;
 const peso = (value: number) => `₱${value.toFixed(2)}`;
+// 2026-12-01 (owner): the one note shown wherever a fare amount is shown, worded the same everywhere
+const FARE_NOTE =
+  'Based on the LTFRB PUJ fare guide (effective Sept 28, 2026). Distance is measured along the route, so the actual fare may differ slightly.';
 const WALK_STEP_M = 10;
 const METERS_PER_KM = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -669,8 +672,8 @@ export const en = {
     walk: (distanceM: number) => `Walk ${meters(distanceM)}`,
     rideKm: (distanceKm: number) => km(distanceKm),
     estimate: 'Estimate',
-    // PRD 15.3: the fare disclaimer under the fare
-    fareDisclaimer: 'Does not replace the official fare',
+    // PRD 15.3: the fare disclaimer under the fare (2026-12-01: the LTFRB fare guide note)
+    fareDisclaimer: FARE_NOTE,
     fare: (amount: number) => `Fare ${peso(amount)}`,
     details: 'Details',
     hideDetails: 'Hide details',
@@ -1277,7 +1280,7 @@ export const en = {
             fareRules: (base: string, baseKm: number, perKm: string, discount: number) => [
         `The fare is ${base} for the first ${baseKm} km, then ${perKm} for each further km.`,
         `Students, seniors and PWD get ${discount}% off with a valid ID.`,
-        "Tunton's fares are estimates from the distance; the official fare table may differ a little.",
+        FARE_NOTE,
       ],
       lost: [
         'Do not worry. Tell the driver where you want to go as soon as you notice; they often know which route to take.',
@@ -1339,6 +1342,7 @@ export const en = {
     },
     tripRoute: (code: string, name: string) => `Ride ${code}, ${name}.`,
     tripFare: (fare: string, fareType: string) => `Fare ${fare} (${fareType}).`,
+    fareNote: FARE_NOTE,
     tripEnds: (from: string, to: string, distance: string) => `From ${from} to ${to}, ${distance} on the multicab.`,
     tripWalks: (toRoute: string, fromRoute: string) => `Walk ${toRoute} to the route and ${fromRoute} at the end.`,
     tripOthers: (codes: string) => `${codes} also go there.`,

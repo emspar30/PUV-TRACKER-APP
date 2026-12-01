@@ -26,6 +26,7 @@ import { haversineMeters } from '@/shared/geo/haversine';
 import type { SearchablePlace } from '@/shared/routing/placeSearch';
 import { planOptions } from '@/shared/routing/plan';
 import { withReturnLegs } from '@/shared/routing/loop';
+import { strings } from '@/strings';
 import { ageSeconds, nudgeShown } from '@/shared/telemetry/coverage';
 import { displayPosition, isGhostAge } from '@/shared/telemetry/deadReckoning';
 import { retryDelayS } from '@/shared/telemetry/outbox';
@@ -186,6 +187,15 @@ describe('CA1 flow: ask, answer, open in My Rides', () => {
     const params = tripParams(chip.action, NOW);
     expect(params.fromLat).toBeUndefined();
     expect(pointParam(params.toLat, params.toLon, params.toTitle)).not.toBeNull();
+  });
+
+  it('a trip fare answer ends with the LTFRB fare guide note, once', () => {
+    const intent = parseQuery('pilay plete padung CSU');
+    const reply = answer(intent, context());
+    if (reply.kind !== 'trip') throw new Error(`expected a trip, got ${reply.kind}`);
+    const lines = replyOf(reply, intent, 'regular').lines;
+    expect(lines[lines.length - 1]).toBe(strings.ride.fareDisclaimer);
+    expect(lines.filter((line) => line === strings.ride.fareDisclaimer)).toHaveLength(1);
   });
 
   it('"naay R4 gadagan?" against the demo multicabs says how many are Live', () => {

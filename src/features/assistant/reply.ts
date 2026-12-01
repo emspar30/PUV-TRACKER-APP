@@ -84,6 +84,7 @@ export function replyOf(answer: Answer, intent: Intent, fareType: Classification
       lines.push(a.tripEnds(answer.from.title, answer.to.title, strings.format.km(answer.rideKm)));
       lines.push(a.tripWalks(strings.format.meters(answer.walkToM), strings.format.meters(answer.walkFromM)));
       if (answer.others.length > 0) lines.push(a.tripOthers(a.and(answer.others)));
+      lines.push(a.fareNote);
       const from = answer.from.mine ? null : { lat: answer.from.lat, lon: answer.from.lon, title: answer.from.title };
       return {
         lines,

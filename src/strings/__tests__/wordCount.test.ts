@@ -1,5 +1,7 @@
 // AF1: every message shown on Live, Check-in and My Ride without a tap is at most 8 words, the
 // location explainer at most 12, and each first-run hint at most 6.
+// 2026-12-01: the fare note left this list. It shows only once a trip is planned, not before a
+// tap, and the owner set its full LTFRB fare guide wording.
 
 import { en } from '../en';
 
@@ -37,7 +39,6 @@ const mainScreen: Record<string, string> = {
   demo: en.common.demo,
   backendMissing: en.profile.backendMissing,
   signedOut: en.profile.signedOut,
-  fareDisclaimer: en.ride.fareDisclaimer,
   offline: en.topBar.offline,
   unverified: en.live.vehicle.unverified,
   boundFor: en.live.vehicle.boundFor('Caraga State University (Main Campus)'),

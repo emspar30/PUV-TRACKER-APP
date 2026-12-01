@@ -223,16 +223,20 @@ export const OCCUPANCY_GREEN_MAX_TAKEN = 4;
 export const OCCUPANCY_YELLOW_MAX_TAKEN = 8;
 export const OCCUPANCY_AMBER_MAX_TAKEN = 12;
 
-// --- Fare (PRD 12.4). TODO(placeholder): confirm against the official fare order.
+// --- Fare (PRD 12.4)
+// Source: LTFRB PUJ General Fare Guide (traditional PUJ), effective September 28, 2026. Add-on method:
+// P14.00 for the first 4 km, P2.00 per succeeding km; discounted P11.20 and P1.60; rounded to the
+// nearest P0.25. Update these values and bump ROUTE_DATA_VERSION when a new fare order is issued.
 // These are the defaults the seed writes into each route row; the fare engine reads the row.
 // 2026-10-22 (Emjay): the traditional jeepney rate (LTFRB), ₱14.00 for the first 4 km (was ₱15.00);
 // ₱2.00 per further km and the 20% discount unchanged. A change here needs ROUTE_DATA_VERSION bumped.
+// 2026-12-01: checked against all 50 rows of the guide (src/shared/__tests__/fareGuide.test.ts).
 export const FARE_BASE_PHP = 14.0;
 export const FARE_BASE_KM = 4.0;
 export const FARE_PER_KM_PHP = 2.0;
 export const FARE_DISCOUNT_MULTIPLIER = 0.8;
 export const FARE_REGULAR_MULTIPLIER = 1.0;
-// TODO(placeholder): rounding to the nearest 0.25 is assumed (PRD 7.2). Set to null for no rounding.
+// The guide rounds to the nearest ₱0.25 (PRD 7.2). Set to null for no rounding.
 export const FARE_ROUNDING_STEP_PHP: number | null = 0.25;
 // Distances are rounded to this many decimals of a km before the per-km ceiling,
 // so floating-point noise cannot add a kilometre.

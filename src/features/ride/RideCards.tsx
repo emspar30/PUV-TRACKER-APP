@@ -19,8 +19,8 @@ const SMALL_ICON = spacing.md;
 const FARE_DECIMALS = 2;
 
 // Distance and fare of the planned trip (restyle). A discounted fare shows the regular one struck
-// through and a chip with the fare type. The amount is labelled an estimate that does not replace
-// the official fare (PRD 7.2, 15.3).
+// through and a chip with the fare type. The amount is labelled an estimate, with the LTFRB fare
+// guide note under it (PRD 7.2, 15.3).
 export function FareSummaryCard({
   itinerary,
   fare,

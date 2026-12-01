@@ -72,7 +72,7 @@ export const SEED_LINES: SeedRouteLine[] = GENERATED_LINES.map((line) => ({
   routeName: `Route ${line.routeCode.slice(1)} (${ROUTE_META[line.routeCode].name}), ${line.direction}`,
   routeColor: ROUTE_META[line.routeCode].color,
   directionMode: line.directionMode,
-  // TODO(placeholder): v1.0 fare values for every route; the official fare is not yet confirmed.
+  // The LTFRB traditional PUJ fare guide, effective September 28, 2026 (src/shared/config).
   baseFare: FARE_BASE_PHP,
   baseKm: FARE_BASE_KM,
   perKmRate: FARE_PER_KM_PHP,

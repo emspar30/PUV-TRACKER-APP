@@ -27,6 +27,15 @@ describe('commuter guide replies', () => {
     expect(lines).toContain('20%');
   });
 
+  it('the fare answer ends with the same LTFRB fare guide note as My Rides', () => {
+    const lines = replyOf({ kind: 'guide', topic: 'fareRules' }, { kind: 'guide', topic: 'fareRules' }, 'regular').lines;
+    expect(strings.ride.fareDisclaimer).toBe(
+      'Based on the LTFRB PUJ fare guide (effective Sept 28, 2026). Distance is measured along the route, so the actual fare may differ slightly.',
+    );
+    expect(strings.assistant.fareNote).toBe(strings.ride.fareDisclaimer);
+    expect(lines[lines.length - 1]).toBe(strings.ride.fareDisclaimer);
+  });
+
   it('the starter chips offer the visitor tips', () => {
     const tips = STARTER_CHIPS.find((chip) => chip.label === strings.assistant.chips.guide.visitor);
     expect(tips?.action).toEqual({ kind: 'ask', question: strings.assistant.chips.guide.visitor, intent: { kind: 'guide', topic: 'visitor' } });
