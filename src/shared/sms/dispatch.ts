@@ -17,10 +17,13 @@ import { manilaMinuteOfDay } from './protocol';
 //   change    a stop's count moved by SMS_DISPATCH_MIN_CHANGE or more since the last message
 //   new_stop  a stop the last message showed empty now has someone (owner, 2026-10-15: a lone
 //             commuter at an empty stop reaches the driver at once, not after up to 5 minutes)
+//   decrease  any stop has fewer than the last message showed (owner, 2026-12-01: a commuter who
+//             leaves reaches the driver at once, so the driver does not stop for nobody); a rise
+//             of 1 at a stop that already has someone still waits for the interval
 //   interval  SMS_DISPATCH_INTERVAL_MIN since the last message while anyone is waiting
 // Nothing outside the operating hours: all day since 2026-10-18 (owner; Q6 was 05:00 to 21:00 Asia/Manila).
 // The window stays, so the pilot can narrow it again in shared/config.
-// CA2c: cleared, change and new_stop wait for SMS_DISPATCH_MIN_GAP_S after the last message; what
+// CA2c: cleared, change, new_stop and decrease wait for SMS_DISPATCH_MIN_GAP_S after the last message; what
 // changed meanwhile is compared with the last message, so it goes in the next one. `level` is the
 // gateways' daily cap (capLevel): near it only the interval and the day's first message go; at it
 // nothing does.
@@ -37,7 +40,7 @@ export type DispatchState = {
   sentAtMs: number;
 };
 
-export type DispatchReason = 'first' | 'cleared' | 'change' | 'new_stop' | 'interval';
+export type DispatchReason = 'first' | 'cleared' | 'change' | 'new_stop' | 'decrease' | 'interval';
 export type DispatchDecision = { send: false } | { send: true; reason: DispatchReason };
 
 const anyWaiting = (counts: StopCounts) => Object.values(counts).some((count) => count > 0);
@@ -59,6 +62,11 @@ function stopFilled(previous: StopCounts, current: StopCounts): boolean {
   return Object.entries(current).some(([code, count]) => count > 0 && (previous[code] ?? 0) === 0);
 }
 
+// A stop with fewer waiting than the last message showed (a stop missing from the counts has nobody)
+function stopDecreased(previous: StopCounts, current: StopCounts): boolean {
+  return Object.entries(previous).some(([code, count]) => (current[code] ?? 0) < count);
+}
+
 // last: what the drivers were last sent (null when nothing has been sent)
 export function dispatchDecision(last: DispatchState | null, counts: StopCounts, nowMs: number, level: CapLevel = 'ok'): DispatchDecision {
   if (!inOperatingHours(nowMs) || level === 'full') return { send: false };
@@ -73,6 +81,7 @@ export function dispatchDecision(last: DispatchState | null, counts: StopCounts,
   if (!waiting) return anyWaiting(last.counts) ? { send: true, reason: 'cleared' } : { send: false };
   if (largestChange(last.counts, counts) >= SMS_DISPATCH_MIN_CHANGE) return { send: true, reason: 'change' };
   if (stopFilled(last.counts, counts)) return { send: true, reason: 'new_stop' };
+  if (stopDecreased(last.counts, counts)) return { send: true, reason: 'decrease' };
   if (intervalDue) return { send: true, reason: 'interval' };
   return { send: false };
 }

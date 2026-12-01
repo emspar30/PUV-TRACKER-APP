@@ -54,6 +54,21 @@ describe('SMS dispatch rule (PRD 9.6; DR2)', () => {
     expect(dispatchDecision(afterCleared, { SMB: 2, ZAM: 0 }, manila(8, 2))).toEqual({ send: true, reason: 'change' });
   });
 
+  // Owner, 2026-12-01: a commuter leaving reaches the driver at once, after the 120 s gap
+  it('sends at once when any stop has fewer than the driver last saw', () => {
+    const last = sent({ SMB: 3, ZAM: 1 }, manila(8));
+    expect(dispatchDecision(last, { SMB: 2, ZAM: 1 }, manila(8, 2))).toEqual({ send: true, reason: 'decrease' });
+    // One stop emptied while another still has someone
+    expect(dispatchDecision(last, { SMB: 3, ZAM: 0 }, manila(8, 2))).toEqual({ send: true, reason: 'decrease' });
+    expect(dispatchDecision(last, { SMB: 3 }, manila(8, 2))).toEqual({ send: true, reason: 'decrease' });
+    // Held inside the gap, then sent once it has passed
+    expect(dispatchDecision(last, { SMB: 2, ZAM: 1 }, manila(8, 1))).toEqual({ send: false });
+    // A rise of 1 at a stop that already has someone still waits for the interval
+    expect(dispatchDecision(last, { SMB: 4, ZAM: 1 }, manila(8, 2))).toEqual({ send: false });
+    // Near the daily cap only the interval goes
+    expect(dispatchDecision(last, { SMB: 2, ZAM: 1 }, manila(8, 2), 'near')).toEqual({ send: false });
+  });
+
   it('sends every 5 minutes while anyone is waiting', () => {
     const last = sent({ SMB: 3 }, manila(8));
     expect(dispatchDecision(last, { SMB: 3 }, manila(8) + 5 * MIN - 1)).toEqual({ send: false });
