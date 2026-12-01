@@ -64,6 +64,19 @@ nothing.
   one on Settings. Lost every one: in the Supabase dashboard open Authentication, Users, the admin
   account, and delete its MFA factors; the next sign-in sets it up again.
 
+## Forgot password (2026-12-01)
+
+**Forgot password?** on the sign-in page emails a reset link to the admin email. The link opens the
+console, which asks for the authenticator code first and then for a new password, so the email
+alone cannot take over the account.
+
+- The admin account needs a real inbox the team can open. To change it: Supabase dashboard,
+  Authentication, Users, the admin account.
+- Supabase sends the link only to an address it allows: dashboard, Authentication, URL
+  Configuration, **Redirect URLs** must list the console's address (the hosted one, and
+  `http://localhost:5173/` for local use). Otherwise the link opens the Site URL instead.
+- Open the link in the same kind of browser as the console. It works once and expires after an hour.
+
 ## Idle sign-out (2026-11-22)
 
 The console signs out after 20 minutes without a click, key press, scroll or touch

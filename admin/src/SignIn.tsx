@@ -15,8 +15,29 @@ export function SignIn({ client, notice = null }: { client: SupabaseClient; noti
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  // 2026-12-01 (owner): a reset link to the admin email. The link opens this console; the two-factor
+  // code is still asked before a new password can be set. The console's address must be in Supabase's
+  // Redirect URLs (admin/README.md).
+  async function forgot() {
+    setSent(false);
+    if (email.trim().length === 0) return setError(text.signIn.forgotNeedsEmail);
+    setBusy(true);
+    setError(null);
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error: refused } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo });
+      if (refused) setError(refused.code === 'over_email_send_rate_limit' ? text.signIn.emailLimit : text.failed(refused.message));
+      else setSent(true);
+    } catch {
+      setError(text.offline);
+    }
+    setBusy(false);
+  }
 
   async function signIn() {
+    setSent(false);
     setBusy(true);
     setError(null);
     try {
@@ -64,6 +85,12 @@ export function SignIn({ client, notice = null }: { client: SupabaseClient; noti
               {error}
             </p>
           )}
+          {sent && !error && (
+            <p className="notice ok" role="status">
+              <Icon name="info" />
+              {text.signIn.resetSent}
+            </p>
+          )}
           <div className="field">
             <label htmlFor="email">{text.signIn.email}</label>
             <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -82,6 +109,9 @@ export function SignIn({ client, notice = null }: { client: SupabaseClient; noti
           </div>
           <button type="submit" className="button primary block" disabled={busy}>
             {busy ? text.signIn.busy : text.signIn.submit}
+          </button>
+          <button type="button" className="button text block" disabled={busy} onClick={() => void forgot()}>
+            {text.signIn.forgot}
           </button>
         </form>
       </div>

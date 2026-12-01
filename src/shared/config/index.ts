@@ -949,6 +949,10 @@ export const CONSOLE_LOG_ROWS = 50;
 // Sign-up passwords: at least this long. Supabase Auth refuses shorter ones too (dashboard,
 // Authentication, Email, Minimum password length: 8, set 2026-11-22 after the Security Advisor)
 export const PASSWORD_MIN_LENGTH = 8;
+// 2026-12-01 (owner): after this many wrong passwords in a row on the commuter app, Sign in waits
+// this long. Counted on the phone (src/shared/auth/signInLock.ts); a right password clears the count.
+export const SIGNIN_MAX_FAILURES = 5;
+export const SIGNIN_LOCK_S = 60;
 export const CONSOLE_REFRESH_S = 30;
 // 2026-11-22 (weak-point fixes): the console signs out after this long without a click, key press,
 // scroll or touch, so a console left open on a shared PC does not stay signed in. Checked this often.

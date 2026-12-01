@@ -1204,6 +1204,19 @@ export const en = {
     toSignIn: 'Have an account? Sign in',
     checkEmail: 'Check your email and open the link, then sign in.',
     cancel: 'Cancel',
+    // 2026-12-01 (owner): a real email, and a wait after too many wrong passwords
+    invalidEmail: 'Enter a valid email, like juan@gmail.com.',
+    didYouMean: (email: string) => `Did you mean ${email}?`,
+    useSuggestion: (email: string) => `Use ${email}`,
+    notConfirmed: 'Open the link we emailed you first, then sign in. Check your spam folder too.',
+    resendConfirm: 'Send the email again',
+    confirmResent: 'Sent. Open the link in the email, then sign in.',
+    emailLimit: 'Too many emails sent. Try again later.',
+    serverLimit: 'Too many tries. Wait a moment and try again.',
+    wrongPassword: (left: number, lockS: number) =>
+      `Wrong email or password. ${left} ${left === 1 ? 'try' : 'tries'} left before a ${lockS}-second wait.`,
+    locked: (seconds: number) => `Too many wrong passwords. Wait ${seconds} seconds, then try again.`,
+    waitS: (seconds: number) => `Try again in ${seconds} s`,
   },
 
   // AU1: a release build without the backend keys (an account is needed and none can be made)
@@ -1987,6 +2000,24 @@ export const en = {
       submit: 'Sign in',
       busy: 'Signing in…',
       wrong: 'Wrong email or password.',
+      // 2026-12-01 (owner): password reset by email; the two-factor code is still asked
+      forgot: 'Forgot password?',
+      forgotNeedsEmail: 'Enter the admin email above first.',
+      resetSent: 'If that email is the admin account, a reset link is on its way. Open it in this browser.',
+      emailLimit: 'Too many emails sent. Try again in an hour.',
+    },
+    // 2026-12-01: the last step of a password reset, after the two-factor code
+    newPassword: {
+      heading: 'Set a new password',
+      body: (min: number) => `Choose a strong password of at least ${min} characters. You will use it with your authenticator code.`,
+      password: 'New password',
+      confirm: 'Confirm new password',
+      submit: 'Save password',
+      busy: 'Saving…',
+      tooShort: (min: number) => `Use at least ${min} characters.`,
+      mismatch: 'The passwords do not match.',
+      samePassword: 'That is the current password. Choose a new one.',
+      weak: (min: number) => `That password is too weak. Use at least ${min} characters with letters and numbers.`,
     },
     // 2026-11-22: two-factor sign-in (an authenticator app's 6-digit code after the password)
     twoFactor: {

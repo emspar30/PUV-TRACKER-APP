@@ -11,10 +11,11 @@ import type { ConsoleApi } from './api';
 import { Drivers } from './Drivers';
 import { Icon, type IconName } from './Icon';
 import { Moderation } from './Moderation';
+import { NewPassword } from './NewPassword';
 import { Registrations } from './Registrations';
 import { Settings } from './Settings';
 import { SignIn } from './SignIn';
-import { api, client } from './supabase';
+import { api, client, openedFromReset } from './supabase';
 import { TwoFactorGate } from './TwoFactor';
 import { useRegistrations } from './useRegistrations';
 
@@ -35,12 +36,16 @@ export function App() {
   // undefined until Supabase says whether this browser is signed in
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [idleOut, setIdleOut] = useState(false);
+  // 2026-12-01: signed in from a password reset email, so a new password is asked for
+  const [resetting, setResetting] = useState(openedFromReset);
 
   useEffect(() => {
     if (!supabase) return undefined;
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
       if (next) setIdleOut(false);
+      if (event === 'PASSWORD_RECOVERY') setResetting(true);
+      if (!next) setResetting(false);
     });
     return () => data.subscription.unsubscribe();
   }, [supabase]);
@@ -59,10 +64,15 @@ export function App() {
   }
   if (session === undefined) return null;
   if (!session) return <SignIn client={supabase} notice={idleOut ? text.idleSignedOut(ADMIN_IDLE_SIGNOUT_MIN) : null} />;
-  // 2026-11-22: the console opens only after the second factor (the database checks it too)
+  // 2026-11-22: the console opens only after the second factor (the database checks it too).
+  // 2026-12-01: a reset link also needs the second factor before the new password is set.
   return (
     <TwoFactorGate key={session.user.id} client={supabase}>
-      <Console api={api} client={supabase} email={session.user.email ?? ''} userId={session.user.id} onSignOut={() => void supabase.auth.signOut()} />
+      {resetting ? (
+        <NewPassword client={supabase} onDone={() => setResetting(false)} />
+      ) : (
+        <Console api={api} client={supabase} email={session.user.email ?? ''} userId={session.user.id} onSignOut={() => void supabase.auth.signOut()} />
+      )}
     </TwoFactorGate>
   );
 }

@@ -1,13 +1,21 @@
+import { normalizeEmail } from '@/shared/auth/email';
+
 import { getSupabase } from './supabase';
 
-export type AuthResult = { ok: true } | { ok: false; message: string };
+// code: Supabase Auth's error code when it gave one (invalid_credentials, email_not_confirmed ...)
+export type AuthResult = { ok: true } | { ok: false; message: string; code?: string };
+
+function refused(error: { message: string; code?: string }): AuthResult & { ok: false } {
+  return error.code ? { ok: false, message: error.message, code: error.code } : { ok: false, message: error.message };
+}
 
 // Open sign-up (2026-10-05): anyone creates an account with an email and a password. When the
 // project asks for email confirmation, the account works after the link in that email is opened.
+// 2026-12-01 (owner): confirmation is on, so every account has a real inbox.
 export async function signUpWithPassword(email: string, password: string): Promise<AuthResult & { confirm?: boolean }> {
   try {
-    const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password });
-    if (error) return { ok: false, message: error.message };
+    const { data, error } = await getSupabase().auth.signUp({ email: normalizeEmail(email), password });
+    if (error) return refused(error);
     return { ok: true, confirm: data.session === null };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
@@ -17,8 +25,8 @@ export async function signUpWithPassword(email: string, password: string): Promi
 // Email and password, for any account (team accounts were created in the Supabase dashboard)
 export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
   try {
-    const { error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
-    return error ? { ok: false, message: error.message } : { ok: true };
+    const { error } = await getSupabase().auth.signInWithPassword({ email: normalizeEmail(email), password });
+    return error ? refused(error) : { ok: true };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }
@@ -28,8 +36,18 @@ export async function signInWithPassword(email: string, password: string): Promi
 // dashboard. Supabase answers the same whether or not the email has an account.
 export async function sendPasswordReset(email: string): Promise<AuthResult> {
   try {
-    const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim());
-    return error ? { ok: false, message: error.message } : { ok: true };
+    const { error } = await getSupabase().auth.resetPasswordForEmail(normalizeEmail(email));
+    return error ? refused(error) : { ok: true };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// 2026-12-01: sends the sign-up confirmation email again, for an account not yet confirmed
+export async function resendConfirmation(email: string): Promise<AuthResult> {
+  try {
+    const { error } = await getSupabase().auth.resend({ type: 'signup', email: normalizeEmail(email) });
+    return error ? refused(error) : { ok: true };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }

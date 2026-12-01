@@ -1,16 +1,36 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Eye, EyeOff, LogIn, Mail, UserPlus } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components';
-import { sendPasswordReset, signInWithPassword, signUpWithPassword } from '@/services/auth';
+import { resendConfirmation, sendPasswordReset, signInWithPassword, signUpWithPassword, type AuthResult } from '@/services/auth';
+import { useSignInLockStore } from '@/state/signInLockStore';
 import { syncUsername } from '@/state/usernameStore';
-import { PASSWORD_MIN_LENGTH } from '@/shared/config';
+import { isValidEmail, suggestEmail } from '@/shared/auth/email';
+import { lockRemainingS, triesLeft } from '@/shared/auth/signInLock';
+import { PASSWORD_MIN_LENGTH, SIGNIN_LOCK_S } from '@/shared/config';
 import { strings } from '@/strings';
 import { makeStyles, MIN_TOUCH_TARGET, radii, spacing, useTheme } from '@/theme';
 
 const ICON_SIZE = spacing.md + spacing.xs;
+const TICK_MS = 1000;
+
+// Supabase's answer in plain words where one is known, else its own message
+function authMessage(result: AuthResult & { ok: false }): string {
+  switch (result.code) {
+    case 'email_not_confirmed':
+      return strings.signIn.notConfirmed;
+    case 'email_address_invalid':
+      return strings.signIn.invalidEmail;
+    case 'over_email_send_rate_limit':
+      return strings.signIn.emailLimit;
+    case 'over_request_rate_limit':
+      return strings.signIn.serverLimit;
+    default:
+      return result.message;
+  }
+}
 
 type Mode = 'signIn' | 'signUp';
 
@@ -18,6 +38,9 @@ type Mode = 'signIn' | 'signUp';
 // notes above the form, the password can be shown, a new password is typed twice, and a reset link
 // can be sent. AU1: opened by the account gate (gate=1) it has no way back, and signing in opens the
 // app; opened from the introduction it returns there.
+// 2026-12-01 (owner): the email's format is checked (with a fix for common misspellings such as
+// gmial.com), a new account works only after its confirmation email is opened (Supabase), and 5
+// wrong passwords in a row make Sign in wait 1 minute (src/shared/auth/signInLock.ts).
 export default function SignInScreen() {
   const styles = useStyles();
   const gated = useLocalSearchParams<{ gate?: string }>().gate === '1';
@@ -30,25 +53,47 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The email was left or submitted, so a badly formed one is pointed out
+  const [emailTouched, setEmailTouched] = useState(false);
+  // The address that still needs its confirmation email opened; offers to send it again
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
+  const lock = useSignInLockStore();
+  const [now, setNow] = useState(() => Date.now());
+  const lockLeftS = mode === 'signIn' ? lockRemainingS(lock, now) : 0;
 
+  // The cooldown counts down each second while it runs
+  useEffect(() => {
+    if (lock.lockedUntilMs === null) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, [lock.lockedUntilMs]);
+
+  const emailOk = isValidEmail(email);
+  const suggestion = suggestEmail(email);
+  const showEmailError = emailTouched && email.trim().length > 0 && !emailOk;
   const mismatch = mode === 'signUp' && confirm.length > 0 && confirm !== password;
   const canSubmit =
-    email.trim().length > 0 &&
+    emailOk &&
     !busy &&
+    lockLeftS === 0 &&
     (mode === 'signIn' ? password.length > 0 : password.length >= PASSWORD_MIN_LENGTH && confirm === password);
 
   const submit = async () => {
+    setEmailTouched(true);
     if (!canSubmit) return;
     setBusy(true);
     setError(null);
     setNotice(null);
+    setUnconfirmed(null);
     if (mode === 'signUp') {
       const result = await signUpWithPassword(email, password);
       setBusy(false);
-      if (!result.ok) return setError(result.message);
+      if (!result.ok) return setError(authMessage(result));
       if (result.confirm) {
         setMode('signIn');
+        setPassword('');
         setConfirm('');
+        setUnconfirmed(email);
         return setNotice(strings.signIn.checkEmail);
       }
       await syncUsername();
@@ -56,20 +101,49 @@ export default function SignInScreen() {
     }
     const result = await signInWithPassword(email, password);
     setBusy(false);
-    if (!result.ok) return setError(result.message);
+    if (!result.ok) {
+      if (result.code === 'invalid_credentials') {
+        const at = Date.now();
+        lock.wrongPassword(at);
+        setNow(at);
+        const next = useSignInLockStore.getState();
+        return setError(
+          lockRemainingS(next, at) > 0 ? strings.signIn.locked(SIGNIN_LOCK_S) : strings.signIn.wrongPassword(triesLeft(next), SIGNIN_LOCK_S),
+        );
+      }
+      if (result.code === 'email_not_confirmed') setUnconfirmed(email);
+      return setError(authMessage(result));
+    }
+    lock.clear();
     await syncUsername();
     done();
   };
 
   const forgot = async () => {
     setNotice(null);
+    setUnconfirmed(null);
     if (email.trim().length === 0) return setError(strings.signIn.forgotNeedsEmail);
+    if (!emailOk) {
+      setEmailTouched(true);
+      return setError(null);
+    }
     setBusy(true);
     setError(null);
     const result = await sendPasswordReset(email);
     setBusy(false);
-    if (!result.ok) return setError(result.message);
+    if (!result.ok) return setError(authMessage(result));
     setNotice(strings.signIn.resetSent);
+  };
+
+  const resend = async () => {
+    if (!unconfirmed) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await resendConfirmation(unconfirmed);
+    setBusy(false);
+    if (!result.ok) return setError(authMessage(result));
+    setNotice(strings.signIn.confirmResent);
   };
 
   const field = { ...typography.bodyLg, color: colors.textPrimary };
@@ -83,6 +157,7 @@ export default function SignInScreen() {
             style={[field, styles.grow]}
             value={email}
             onChangeText={setEmail}
+            onBlur={() => setEmailTouched(true)}
             placeholder={strings.signIn.email}
             placeholderTextColor={colors.textTertiary}
             autoCapitalize="none"
@@ -92,6 +167,18 @@ export default function SignInScreen() {
             accessibilityLabel={strings.signIn.email}
           />
         </View>
+        {suggestion ? (
+          <Pressable
+            style={styles.forgot}
+            onPress={() => setEmail(suggestion)}
+            accessibilityRole="button"
+            accessibilityLabel={strings.signIn.useSuggestion(suggestion)}
+          >
+            <Text style={[typography.labelLg, styles.linkText]}>{strings.signIn.didYouMean(suggestion)}</Text>
+          </Pressable>
+        ) : showEmailError ? (
+          <Text style={[typography.bodySm, styles.error]}>{strings.signIn.invalidEmail}</Text>
+        ) : null}
         <PasswordField
           value={password}
           onChangeText={setPassword}
@@ -113,13 +200,26 @@ export default function SignInScreen() {
         {mismatch ? <Text style={[typography.bodySm, styles.error]}>{strings.signIn.mismatch}</Text> : null}
         {error ? <Text style={[typography.bodySm, styles.error]}>{error}</Text> : null}
         {notice ? <Text style={[typography.bodySm, styles.notice]}>{notice}</Text> : null}
+        {unconfirmed && mode === 'signIn' ? (
+          <Pressable style={styles.forgot} onPress={resend} disabled={busy} accessibilityRole="button">
+            <Text style={[typography.labelLg, styles.linkText]}>{strings.signIn.resendConfirm}</Text>
+          </Pressable>
+        ) : null}
         {mode === 'signIn' ? (
           <Pressable style={styles.forgot} onPress={forgot} disabled={busy} accessibilityRole="button">
             <Text style={[typography.labelLg, styles.linkText]}>{strings.signIn.forgot}</Text>
           </Pressable>
         ) : null}
         <Button
-          label={busy ? strings.signIn.submitting : mode === 'signIn' ? strings.signIn.submit : strings.signIn.create}
+          label={
+            busy
+              ? strings.signIn.submitting
+              : lockLeftS > 0
+                ? strings.signIn.waitS(lockLeftS)
+                : mode === 'signIn'
+                  ? strings.signIn.submit
+                  : strings.signIn.create
+          }
           leadingIcon={mode === 'signIn' ? LogIn : UserPlus}
           onPress={submit}
           disabled={!canSubmit}
@@ -134,6 +234,8 @@ export default function SignInScreen() {
             setConfirm('');
             setError(null);
             setNotice(null);
+            setEmailTouched(false);
+            setUnconfirmed(null);
           }}
           accessibilityRole="button"
         >
