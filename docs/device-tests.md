@@ -409,7 +409,7 @@ Needs: `20261014000000_beacon_verify.sql` pushed (backlog 114); a commuter `deve
 
 ## DRG6 driver self-registration, end to end (2026-10-29)
 
-Needs: migrations `20261027000000` and `20261028000000` live, the `driver-registration` Edge Function deployed, the admin PIN set in the console; a gateway on a SIM **with load**; the driver `development` build (`c950b2a1` or later) with `npm run start:driver` and `adb reverse tcp:8082 tcp:8082`; the commuter `development` build on a second phone with `npm start` and `adb reverse tcp:8081 tcp:8081`, signed in, Demo data off, Simulated location on and standing at the stop. The SMS worker refreshes its driver phones every 10 min (`WORKER_DEVICE_REFRESH_MIN`): check in at least 10 min after the driver phone collects its setup.
+Needs: migrations `20261027000000` and `20261028000000` live, the `driver-registration` Edge Function deployed, the admin PIN set in the console; a gateway on a SIM **with load**; the driver `development` build (`c950b2a1` or later) with `npm run start:driver` and `adb reverse tcp:8082 tcp:8082`; the commuter `development` build on a second phone with `npm start` and `adb reverse tcp:8081 tcp:8081`, signed in, Demo data off, Simulated location on and standing at the stop. The SMS worker reloads its driver phones every cycle (`WORKER_DEVICE_REFRESH_S`, since 2026-12-01; it was every 10 min): a check-in reaches a newly set up phone within about 30 s.
 
 Run on 2026-10-29: **Vivo V2419** (Android 15) as the gateway (release `19a73c5a`, sending from SIM 2 **Smart** 09681552712) and as the driver phone (number = its SIM 1 **TNT** 09510400009); the **Xiaomi** as the commuter (test account `writer@tunton.local`). Worker on Render. 3 texts in all.
 

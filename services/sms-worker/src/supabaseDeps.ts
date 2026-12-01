@@ -1,16 +1,15 @@
 // DR6: the real WorkerDeps, over the worker_* database functions (DR3) with the service role.
-// The active driver phones (with their SMS keys, from Vault) are cached for WORKER_DEVICE_REFRESH_MIN,
-// so a newly set up phone starts getting texts within that time. The health figures are read from
+// The active driver phones (with their SMS keys, from Vault) are cached for WORKER_DEVICE_REFRESH_S,
+// so a newly set up phone starts getting texts by the next cycle. The health figures are read from
 // the tables directly (the service role may; no client role can).
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import { WORKER_DEVICE_REFRESH_MIN } from '../../../src/shared/config';
+import { WORKER_DEVICE_REFRESH_S } from '../../../src/shared/config';
 
 import type { ClaimedMessage, DemandRow, HealthStats, LogLevel, RouteDispatchState, WorkerDeps, WorkerDevice } from './deps';
 import { maskPhonesIn } from './mask';
 
-const MS_PER_MIN = 60_000;
 const MS_PER_S = 1000;
 
 type Rows<T> = { data: T[] | null; error: { message: string } | null };
@@ -54,7 +53,7 @@ export function supabaseDeps(url: string, serviceRoleKey: string, log = consoleL
     },
 
     async devices(): Promise<WorkerDevice[]> {
-      if (deviceCache && Date.now() - deviceCache.atMs < WORKER_DEVICE_REFRESH_MIN * MS_PER_MIN) return deviceCache.devices;
+      if (deviceCache && Date.now() - deviceCache.atMs < WORKER_DEVICE_REFRESH_S * MS_PER_S) return deviceCache.devices;
       const data = rows<{ device_id: string; vehicle_id: string; route_id: string; phone_e164: string; sms_key: string }>(
         await db.rpc('worker_devices'),
         'devices',

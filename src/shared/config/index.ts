@@ -865,9 +865,12 @@ export const SMS_GATEWAY_CAP_NEAR_SHARE = 0.8;
 export const GATEWAY_SEND_GAP_MS = 1500;
 
 // --- SMS worker (DR6; docs/IMPLEMENTATION_PLAN_DRIVER.md section 7). The worker checks the counts
-// every WORKER_CYCLE_S and reloads the driver phones (and their keys) every WORKER_DEVICE_REFRESH_MIN.
+// every WORKER_CYCLE_S and reloads the driver phones (and their keys) when its list is older than
+// WORKER_DEVICE_REFRESH_S. 2026-12-01 (owner): was 10 minutes, so a newly approved phone got nothing
+// for up to 10 minutes and a replaced phone was still texted; now every cycle (under WORKER_CYCLE_S,
+// so timing jitter cannot skip a reload).
 export const WORKER_CYCLE_S = 30;
-export const WORKER_DEVICE_REFRESH_MIN = 10;
+export const WORKER_DEVICE_REFRESH_S = 25;
 // A queued message not sent within this is dropped: a stale count is worse than none (it must stay
 // under SMS_MAX_AGE_MIN, or the driver phone would refuse it anyway)
 export const SMS_OUTBOX_TTL_MIN = 10;
